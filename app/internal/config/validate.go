@@ -240,7 +240,7 @@ func validateButton(bp string, b *Button, pageIDs, profIDs map[string]bool) erro
 
 func validateStatus(path, s string) error {
 	switch {
-	case s == "", s == "mic.muted", s == "obs.streaming", s == "obs.recording", s == "toggle":
+	case s == "", s == "mic.muted", s == "obs.streaming", s == "obs.recording", s == "toggle", s == "spotify.playing":
 		return nil
 	case strings.HasPrefix(s, "obs.scene:") && len(s) > len("obs.scene:"):
 		return nil

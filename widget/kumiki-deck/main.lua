@@ -1,4 +1,4 @@
--- Kumiki Deck 0.3.5, MIT (c) 2026 Yannik Blees / Extruma
+-- Kumiki Deck 0.3.6, MIT (c) 2026 Yannik Blees / Extruma
 -- Ausfuehrungslimit: Seite wird stueckweise aufgebaut (Plan, dann 2 Tasten je Ereignis).
 local W,H,M,G,T0,RO=480,320,8,8,36,90
 local S,F,ty,TB,TS=string,string.format,type,"table","string"
@@ -167,24 +167,22 @@ local function cell(v,out)
  out[#out+1]={type="sprite",x=x+fl((w-sym.w*sv)/2),y=top,scale=sv,palette=sym.pal,frames={sym.rows}}
  if ls then txt(x+fl((w-tw())/2),top+sym.h*sv+2) end
 end
--- Statuszeile wie in der App: links Punkt + "PC" (+ LIVE/REC), Mitte Profil | Seite oder Meldung, rechts Uhrzeit
+-- Statuszeile wie in der App: links LIVE/REC (rot), Mitte Profil | Seite oder Meldung, rechts Uhrzeit
 local function status(I,k)
  local d,e=kumiki.datetime()
  if msg and now()<msgT then e=msg elseif perr then e=perr elseif not m then e="Modell fehlt" elseif ofl then e="PC offline" end
  local pg=m and m.pages[page]
  local ct=e or (m and str(m.pn)~="" and utr(m.pn,16).." | " or "")..(pg and utr(str(pg.n),16) or "")
  local tm=d and F("%02d:%02d",iv(d.hour),iv(d.min)) or ""
- local ind=(stat.l==1 and " LIVE" or "")..(stat.r==1 and " REC" or "")
- if k>28 then ct,ind,tm=ct..ind.."  "..tm,"","" end
+ local ind=(stat.l==1 and "LIVE " or "")..(stat.r==1 and "REC" or "")
+ if k>29 then ct,ind,tm=ind..ct.."  "..tm,"","" end
  local s,c,n=3
- repeat s=s-1 c=fl(13*s/2) local a,b=4+#ind,#tm+1 n=fl((W-2*M)/c)-2*(a>b and a or b) until s<2 or ulen(ct)<=n
+ repeat s=s-1 c=fl(13*s/2) local a,b=#ind+1,#tm+1 n=fl((W-2*M)/c)-2*(a>b and a or b) until s<2 or ulen(ct)<=n
  ct=utr(ct,n)
- local y,R=18-4*s,"#FF6B6B"
+ local y=18-4*s
  local function t(x,v,k) if v~="" then I[#I+1]={type="text",x=x,y=y,size=s,text=v,color=k or "text"} end end
- if k<=28 then
- I[#I+1]={type="rect",x=M,y=y+4*s-4,w=8,h=8,color=(perr or ofl or not m) and "#E5484D" or "#30A46C"}
- t(M+12,"PC"..ind,ind~="" and R) end
- t(fl((W-ulen(ct)*c)/2),ct,e and R)
+ t(M,ind,"#FF6B6B")
+ t(fl((W-ulen(ct)*c)/2),ct,e and "#FF6B6B")
  t(W-M-#tm*c,tm)
 end
 -- Seiten-Cache pc[seite]={it,cc}; aktuelle Seite zuerst, dann die uebrigen im Hintergrund

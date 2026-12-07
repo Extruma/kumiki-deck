@@ -48,6 +48,9 @@ type Platform interface {
 
 	// ForegroundProcess liefert den Prozessnamen des Vordergrundfensters, z. B. "obs64.exe".
 	ForegroundProcess() (string, error)
+	// NowPlaying liefert den laufenden Spotify-Titel („Künstler - Titel“) und ob gerade
+	// etwas spielt (aus dem Fenstertitel der Spotify-App; pausiert = "", false).
+	NowPlaying() (song string, playing bool, err error)
 
 	// Autostart für den aktuellen Nutzer (Windows: HKCU\...\Run, Wert "KumikiDeck").
 	Autostart() (bool, error)

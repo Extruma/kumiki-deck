@@ -3,6 +3,16 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.5.7 – 2026-12-07
+
+- **Spotify:** Neue Statusquelle „Spotify spielt“. Im Label zeigen `{song}` („Künstler - Titel“),
+  `{title}` und `{artist}` den laufenden Titel (aus der Spotify-App für Windows, alle 2 s). Am besten auf
+  einer breiten Taste (2×1); Tippen kann Play/Pause sein. Labels mit Platzhaltern dürfen bis 32 Zeichen lang sein.
+- Statuszeile am Kumiki und in der Vorschau ohne grünen Punkt und „PC“: Mitte „Profil | Seite“,
+  rechts die Uhrzeit, links nur bei Bedarf LIVE/REC (Widget 0.3.6).
+- README mit vollständiger Funktionsliste und neuen Bildern.
+- Nach der Aktualisierung einmal *Einstellungen → Updates → Widget aktualisieren* ausführen.
+
 ## 0.5.6 – 2026-12-07
 
 - **Updates in der Übersicht:** Neben Kumiki/OBS/Home Assistant zeigt „Updates“ grün, wenn alles aktuell

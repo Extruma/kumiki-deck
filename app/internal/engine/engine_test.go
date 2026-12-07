@@ -558,3 +558,35 @@ func TestYouTubeStatus(t *testing.T) {
 		t.Fatalf("%+v", b)
 	}
 }
+
+func TestSpotifySong(t *testing.T) {
+	e, pf, _, _ := setup(t, func(c *config.Config) {
+		b := &c.Profiles[0].Pages[0].Buttons[0]
+		b.Status = "spotify.playing"
+		b.Style.Label = "Spotify"
+		b.On.Label = "{title}"
+		b2 := &c.Profiles[0].Pages[0].Buttons[1]
+		b2.Status = ""
+		b2.Style.Label = "{artist}"
+	})
+	pf.SetSong("Daft Punk - One More Time")
+	seq := e.Seq()
+	e.poll(context.Background())
+	if e.Seq() == seq {
+		t.Fatal("neuer Titel muss das Modell neu laden")
+	}
+	m := decode(t, e.Model())
+	if b := m.Pages[0].B[0]; b.On != 1 || b.Ol != "One More Time" {
+		t.Fatalf("%+v", b)
+	}
+	if b := m.Pages[0].B[1]; b.L != "Daft Punk" {
+		t.Fatalf("%+v", b)
+	}
+	pf.SetSong("")
+	e.poll(context.Background()) // Abfrage nur jeden 2. Takt
+	e.poll(context.Background())
+	m = decode(t, e.Model())
+	if b := m.Pages[0].B[0]; b.On != 0 {
+		t.Fatalf("pausiert: %+v", b)
+	}
+}

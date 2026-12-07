@@ -326,6 +326,7 @@ func (u *UI) status(w http.ResponseWriter, r *http.Request) {
 		"version":       u.Version,
 		"update":        u.updateInfo(),
 		"widget":        u.widgetState(),
+		"spotify":       map[string]string{"song": es.Song},
 		"os":            runtime.GOOS,
 		"relay":         relaySt,
 		"sender":        senderSt,

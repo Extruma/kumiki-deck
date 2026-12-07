@@ -371,6 +371,7 @@
     if (src === 'obs.recording') return !!(st.obs && st.obs.recording);
     if (src.startsWith('obs.scene:')) return !!(st.obs && st.obs.scene === src.slice(10));
     if (src.startsWith('twitch.live:') || src.startsWith('youtube.live:')) { const t = liveStream(src); return !!(t && t.live); }
+    if (src === 'spotify.playing') return !!(st.spotify && st.spotify.song);
     if (src.startsWith('ha.on:')) { const e = S.entities.find((x) => x.id === src.slice(6)); return !!(e && ['on', 'open', 'playing', 'home'].includes(e.state)); }
     return false;
   }
@@ -424,13 +425,17 @@
     const w = b.colSpan * cw + (b.colSpan - 1) * G.GAP, hh = b.rowSpan * ch + (b.rowSpan - 1) * G.GAP;
     let label = (on && o.label) || s.label || '';
     if (label.includes('{viewers}')) label = label.split('{viewers}').join(viewersText(b.status || ''));
+    if (/\{(song|title|artist)\}/.test(label)) {
+      const song = (S.status && S.status.spotify && S.status.spotify.song) || (S.stateView === 'on' ? 'Künstler - Songtitel' : ''); const i = song.indexOf(' - ');
+      label = label.split('{song}').join(song || '–').split('{title}').join(i >= 0 ? song.slice(i + 3) : (song || '–')).split('{artist}').join(i >= 0 ? song.slice(0, i) : '');
+    }
     const icon = (on && o.icon) || s.icon || '';
     const bg = (on && o.bg) || s.bg || t.bg || '1E1E24', fg = (on && o.fg) || s.fg || t.fg || 'FFFFFF';
     const img = full ? (on && o.image) || s.image || '' : '';
     const sym = full ? null : deviceSymbol(b, on);
     const dropLab = !full && bud && bud.mode === 'symbol' && !!sym, dropSym = !full && bud && bud.mode === 'label';
     const showLabel = s.showLabel !== false && !!label && !dropLab;
-    const shown = full ? label : label.slice(0, 12);
+    const shown = full ? label : label.slice(0, /\{(viewers|song|title|artist)\}/.test((on && o.label) || s.label || '') ? 32 : 12);
     const radius = full ? SHAPE_R(s, w, hh) : '10px';
     const border = full && KD.normHex(s.border) ? '2px solid #' + KD.normHex(s.border) : '1px solid rgba(255,255,255,.07)';
     const fs = full ? s.fontSize || 14 : 14;
@@ -498,8 +503,7 @@
     const st = S.status || {}, d = new Date();
     const clock = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     screen.appendChild(h('div', { class: 'sbar', style: { height: G.BAR + 'px' } },
-      h('span', { class: 'sb-pc', title: 'PC-Verbindung' }, h('i', { class: 'dot ' + (st.device && st.device.connected ? 'ok' : 'bad') }), 'PC',
-        st.obs && st.obs.streaming ? h('span', { class: 'sb-red' }, ' LIVE') : null, st.obs && st.obs.recording ? h('span', { class: 'sb-red' }, ' REC') : null),
+      h('span', { class: 'sb-pc' }, st.obs && st.obs.streaming ? h('span', { class: 'sb-red' }, 'LIVE ') : null, st.obs && st.obs.recording ? h('span', { class: 'sb-red' }, 'REC') : null),
       h('span', { class: 'sb-name' }, prof().name.slice(0, 16) + ' | ' + prof().pages[S.gi].name.slice(0, 16)),
       h('span', { class: 'sb-r' }, h('span', { class: 'sb-t' }, clock))));
     // Zellen

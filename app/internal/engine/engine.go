@@ -133,7 +133,9 @@ type Engine struct {
 	hist          map[int64]histModel // ausgelieferte Modelle: Zelle → Taste (für Tipps auf älterem Modell)
 	lastStateSig  string
 	warned        map[string]bool // Log-Warnungen nur einmal je Anlass
-	twitchSig     string          // zuletzt ins Modell geschriebene Twitch-Labels
+	twitchSig     string          // zuletzt ins Modell geschriebene dynamische Labels ({viewers}, {song} …)
+	song          string          // Spotify: „Künstler - Titel“ ("" = nichts läuft)
+	songTick      int
 }
 
 // New erzeugt die Engine. Start mit Run.
@@ -249,13 +251,49 @@ func (e *Engine) twitchLabelSig(cfg *config.Config) string {
 		for _, pg := range p.Pages {
 			for i := range pg.Buttons {
 				b := &pg.Buttons[i]
-				if isLiveStatus(b.Status) && (strings.Contains(b.Style.Label, ViewersTag) || strings.Contains(b.On.Label, ViewersTag)) {
-					sb.WriteString(b.Status + "=" + e.viewersText(b.Status) + ";")
+				for _, l := range []string{b.Style.Label, b.On.Label} {
+					if hasTag(l) {
+						sb.WriteString(b.ID + "=" + e.dynLabel(l, b.Status) + ";")
+					}
 				}
 			}
 		}
 	}
 	return sb.String()
+}
+
+// Platzhalter in Labels: {viewers} (Twitch/YouTube), {song} („Künstler - Titel“),
+// {title} und {artist} (laufender Spotify-Titel).
+var dynTags = []string{"{viewers}", "{song}", "{title}", "{artist}"}
+
+func hasTag(l string) bool {
+	for _, t := range dynTags {
+		if strings.Contains(l, t) {
+			return true
+		}
+	}
+	return false
+}
+
+// dynLabel ersetzt die Platzhalter eines Labels.
+func (e *Engine) dynLabel(l, status string) string {
+	if !hasTag(l) {
+		return l
+	}
+	if strings.Contains(l, ViewersTag) {
+		l = strings.ReplaceAll(l, ViewersTag, e.viewersText(status))
+	}
+	e.mu.Lock()
+	song := e.song
+	e.mu.Unlock()
+	artist, title := "", song
+	if i := strings.Index(song, " - "); i >= 0 {
+		artist, title = song[:i], song[i+3:]
+	}
+	if song == "" {
+		song, title = "–", "–"
+	}
+	return strings.NewReplacer("{song}", song, "{title}", title, "{artist}", artist).Replace(l)
 }
 
 // ViewersTag wird in Labels durch die Zuschauerzahl ersetzt.
@@ -334,9 +372,21 @@ func (e *Engine) poll(ctx context.Context) {
 	var muted bool
 	micErr := e.call(ctx, 2*time.Second, func() (err error) { muted, err = e.plat.MicMuted(); return })
 
-	cfg := e.store.Current()
-	changed, profile := false, false
 	e.mu.Lock()
+	e.songTick++
+	askSong := e.songTick%2 == 1
+	e.mu.Unlock()
+	song, songErr := "", error(nil)
+	if askSong {
+		songErr = e.call(ctx, 2*time.Second, func() (err error) { song, _, err = e.plat.NowPlaying(); return })
+	}
+
+	cfg := e.store.Current()
+	changed, profile, songChanged := false, false, false
+	e.mu.Lock()
+	if askSong && songErr == nil && song != e.song {
+		e.song, songChanged = song, true
+	}
 	if micErr == nil {
 		changed = changed || !e.micSupported || e.mic != muted
 		e.mic, e.micSupported = muted, true
@@ -358,6 +408,8 @@ func (e *Engine) poll(ctx context.Context) {
 	e.mu.Unlock()
 	if profile {
 		e.Reload()
+	} else if songChanged {
+		e.LiveChanged()
 	} else if changed {
 		e.Changed()
 	}
@@ -570,6 +622,7 @@ type Status struct {
 	PageIndex     int
 	MicMuted      bool
 	MicSupported  bool
+	Song          string // Spotify: „Künstler - Titel“ ("" = nichts läuft)
 }
 
 // Status liefert den aktuellen Zustand.
@@ -579,7 +632,7 @@ func (e *Engine) Status() Status {
 	defer e.mu.Unlock()
 	p, idx := e.current(cfg)
 	return Status{ActiveProfile: p.ID, PageProfile: p.ID, PageIndex: idx,
-		MicMuted: e.mic, MicSupported: e.micSupported}
+		MicMuted: e.mic, MicSupported: e.micSupported, Song: e.song}
 }
 
 // --- Ausführung --------------------------------------------------------------

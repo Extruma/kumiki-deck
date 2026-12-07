@@ -15,6 +15,7 @@ type Fake struct {
 	calls      []string
 	muted      bool
 	foreground string
+	song       string
 	autostart  bool
 	err        error
 	quit       chan struct{}
@@ -97,6 +98,16 @@ func (f *Fake) SetMicMuted(muted bool) error {
 	f.muted = muted
 	f.mu.Unlock()
 	return nil
+}
+
+// SetSong setzt den simulierten Spotify-Titel ("" = nichts läuft).
+func (f *Fake) SetSong(s string) { f.mu.Lock(); f.song = s; f.mu.Unlock() }
+
+// NowPlaying liefert den simulierten Spotify-Titel.
+func (f *Fake) NowPlaying() (string, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.song, f.song != "", nil
 }
 
 // ForegroundProcess liefert den simulierten Prozess.

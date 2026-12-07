@@ -200,7 +200,7 @@
     box.appendChild(h('label', { class: 'field' }, h('span', { class: 'lbl' }, 'Label'),
       h('input', { type: 'text', value: t.label || '', 'data-focus': isOn ? 'labelon' : 'label', placeholder: isOn ? 'wie normal: ' + (base.label || '–') : 'Beschriftung', maxlength: '40',
         oninput: (e) => set(() => { t.label = e.target.value; }, 'label' + isOn + b.id) }),
-      h('span', { class: 'hint' }, 'Am Gerät werden die ersten 12 Zeichen gezeigt.' + (t.label && t.label.length > 12 ? ' Dieses Label wird gekürzt.' : ''))));
+      h('span', { class: 'hint' }, /\{(viewers|song|title|artist)\}/.test(t.label || '') ? 'Platzhalter werden live ersetzt: {viewers} Zuschauer, {song} „Künstler - Titel“, {title}, {artist} (Spotify). Am Gerät bis 32 Zeichen, je nach Tastenbreite gekürzt.' : 'Am Gerät werden die ersten 12 Zeichen gezeigt.' + (t.label && t.label.length > 12 ? ' Dieses Label wird gekürzt.' : '') + ' Platzhalter: {viewers}, {song}, {title}, {artist}.')));
     if (!isOn) box.appendChild(KD.switchEl(base.showLabel !== false, (v) => set(() => { base.showLabel = v; }, null, false), 'Label anzeigen'));
     box.appendChild(KD.fieldDiv('Glyphe', iconGrid(t, isOn), 'Am Gerät: eingebautes 16×16-Symbol. Ein eigenes Bild ersetzt es.'));
     box.appendChild(imageField(t, isOn));
@@ -232,12 +232,17 @@
   function onPanel(b) {
     const box = h('div', { class: 'form' });
     const src = b.status || ''; const kind = src.includes(':') ? src.slice(0, src.indexOf(':')) : src; const arg = src.includes(':') ? src.slice(src.indexOf(':') + 1) : '';
-    const kinds = [['', 'Keine (nur Aussehen)'], ['mic.muted', 'Mikrofon stumm'], ['obs.streaming', 'OBS streamt'], ['obs.recording', 'OBS nimmt auf'], ['obs.scene', 'OBS-Szene aktiv'], ['ha.on', 'Home-Assistant-Entität an'], ['twitch.live', 'Twitch-Kanal ist live'], ['youtube.live', 'YouTube-Kanal ist live'], ['toggle', 'Interner Umschalter']];
-    const sel = h('select', { 'aria-label': 'Statusquelle', onchange: (e) => { const v = e.target.value; set(() => { b.status = v === 'obs.scene' ? 'obs.scene:' + (S.scenes[0] || '') : v === 'ha.on' ? 'ha.on:' + ((S.entities[0] || {}).id || '') : v === 'twitch.live' ? 'twitch.live:' : v === 'youtube.live' ? 'youtube.live:' : v; if (v === 'twitch.live') liveDefaults(b, 'Twitch', '9146FF'); if (v === 'youtube.live') liveDefaults(b, 'YouTube', 'FF0033'); }, null, false); } },
+    const kinds = [['', 'Keine (nur Aussehen)'], ['mic.muted', 'Mikrofon stumm'], ['obs.streaming', 'OBS streamt'], ['obs.recording', 'OBS nimmt auf'], ['obs.scene', 'OBS-Szene aktiv'], ['ha.on', 'Home-Assistant-Entität an'], ['twitch.live', 'Twitch-Kanal ist live'], ['youtube.live', 'YouTube-Kanal ist live'], ['spotify.playing', 'Spotify spielt'], ['toggle', 'Interner Umschalter']];
+    const sel = h('select', { 'aria-label': 'Statusquelle', onchange: (e) => { const v = e.target.value; set(() => { b.status = v === 'obs.scene' ? 'obs.scene:' + (S.scenes[0] || '') : v === 'ha.on' ? 'ha.on:' + ((S.entities[0] || {}).id || '') : v === 'twitch.live' ? 'twitch.live:' : v === 'youtube.live' ? 'youtube.live:' : v; if (v === 'spotify.playing') { b.on = b.on || {}; if (!b.on.label) b.on.label = '{title}'; if (!b.on.bg) b.on.bg = '1DB954'; if (!b.style.icon && !b.style.image) b.style.icon = 'music'; if (!b.style.label) b.style.label = 'Spotify'; } if (v === 'twitch.live') liveDefaults(b, 'Twitch', '9146FF'); if (v === 'youtube.live') liveDefaults(b, 'YouTube', 'FF0033'); }, null, false); } },
       kinds.map(([v, t]) => h('option', { value: v, selected: v === kind }, t)));
     box.appendChild(KD.field('Statusquelle', sel, 'Woran erkennt die App, dass die Taste „an“ ist?'));
     if (kind === 'obs.scene') box.appendChild(pickOrText('Szene', arg, S.scenes.map((s) => [s, s]), (v) => set(() => { b.status = 'obs.scene:' + v; }, 'st' + b.id), 'OBS ist aus oder nicht verbunden – Name von Hand eintragen.'));
     if (kind === 'ha.on') box.appendChild(pickOrText('Entität', arg, S.entities.map((e) => [e.id, (e.name || e.id) + ' (' + e.id + ')']), (v) => set(() => { b.status = 'ha.on:' + v; }, 'st' + b.id), 'Home Assistant ist aus oder nicht verbunden – Entitäts-ID von Hand eintragen.'));
+    if (kind === 'spotify.playing') {
+      const sp = S.status && S.status.spotify;
+      box.appendChild(h('div', { class: 'note', role: 'note' }, KD.ico('info', 16), h('span', null, 'Die App liest den laufenden Titel aus der Spotify-App für Windows (alle 2 s). Im Label werden {song} („Künstler - Titel“), {title} und {artist} ersetzt – tipp für eine breite Taste (2×1). ' + (sp && sp.song ? 'Gerade: ' + sp.song : 'Gerade läuft nichts.'))));
+      if (!(b.tap || []).length) box.appendChild(h('button', { type: 'button', class: 'btn ghost', onclick: () => set(() => { b.tap = [{ type: 'media', key: 'playpause' }]; }, null, false) }, KD.ico('plus', 14), 'Beim Tippen Play/Pause'));
+    }
     if (kind === 'youtube.live') {
       const st = ((S.status && S.status.youtube && S.status.youtube.streams) || {})[arg];
       const inp = h('input', { type: 'text', value: arg, placeholder: 'https://www.youtube.com/@kanalname', spellcheck: 'false', 'aria-label': 'YouTube-Kanal oder Link',

@@ -116,6 +116,7 @@ func (p *otherPlatform) RunCommand(cmd string, hidden bool) error {
 func (p *otherPlatform) MicMuted() (bool, error)            { return false, ErrUnsupported }
 func (p *otherPlatform) SetMicMuted(bool) error             { return ErrUnsupported }
 func (p *otherPlatform) ForegroundProcess() (string, error) { return "", ErrUnsupported }
+func (p *otherPlatform) NowPlaying() (string, bool, error)  { return "", false, ErrUnsupported }
 func (p *otherPlatform) Autostart() (bool, error)           { return false, ErrUnsupported }
 func (p *otherPlatform) SetAutostart(bool, string) error    { return ErrUnsupported }
 

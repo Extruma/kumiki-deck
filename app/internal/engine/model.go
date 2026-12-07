@@ -190,6 +190,8 @@ func (e *Engine) isOn(s snapshot, key string, b *config.Button) bool {
 	case isLiveStatus(b.Status):
 		live, _, _ := e.liveInfo(b.Status)
 		return live
+	case b.Status == "spotify.playing":
+		return e.song != ""
 	case b.Status == "toggle", b.Status == "" && b.Mode == "toggle":
 		return e.toggles[key]
 	}
@@ -281,8 +283,8 @@ func (e *Engine) build(withBudget bool) Model {
 
 	defFG := color(cfg.Theme.FG, "FFFFFF")
 	label := func(l, status string) string {
-		if strings.Contains(l, ViewersTag) {
-			l = strings.ReplaceAll(l, ViewersTag, e.viewersText(status))
+		if hasTag(l) { // dynamische Labels dürfen länger sein (breite Tasten zeigen mehr)
+			return Truncate(e.dynLabel(l, status), 32)
 		}
 		return Truncate(l, 12)
 	}

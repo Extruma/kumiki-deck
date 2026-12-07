@@ -9,7 +9,7 @@ Alles läuft **lokal im Heimnetz** – ohne Cloud und ohne Konto. Tastendrücke 
 `kumiki.local_post` (Kumiki-Firmware ab 0.24) verschlüsselt direkt an den PC.
 
 <p align="center">
-  <img src="docs/bilder/geraet-hochkant.png" alt="Kumiki Deck hochkant: Mikro, Kamera, Live, Pause, Aufnahme, Musik, Chat und eine Twitch-Taste mit Zuschauerzahl" height="380">
+  <img src="docs/bilder/geraet-hochkant.png" alt="Kumiki Deck hochkant: Mikro, Kamera, Live, Aufnahme, Spotify mit laufendem Titel, Browser, Chat und eine Twitch-Taste mit Zuschauerzahl" height="380">
   &nbsp;&nbsp;
   <img src="docs/bilder/geraet-quer.png" alt="Dieselbe Seite quer für die Halterung" height="380">
 </p>
@@ -31,33 +31,73 @@ Konzept für eine Halterung von Extruma.
 
 ## Funktionen
 
-- Bis zu 5 × 3 Tasten pro Seite, beliebig viele Seiten und Profile, Wischen zum Blättern
-- Hochkant (Standard) oder quer (z. B. für eine Halterung) – Umschalten tauscht Zeilen und Spalten
-- Tasten mit Farbe, 16 × 16-Symbol, Label, eigenem „An“-Zustand (z. B. Mikro stumm = rot)
-- Profile wechseln automatisch je nach aktivem Programm
-- OBS-Szenen und -Quellen per Dropdown, Home-Assistant-Entitäten per Auswahl
-- Store-Apps (z. B. Spotify) über „App auswählen …“
-- Twitch und YouTube: Taste zeigt, ob ein Kanal live ist, und die Zuschauerzahl (Link einfügen, fertig)
-- Einrichtungsassistent: IP eingeben, fertig (Widget, Sender, Freigaben, Test)
-- Optionaler Passwortschutz der Einstellungsseite, Update-Prüfung, Tray-Symbol, Autostart
+### Tasten und Seiten
+- Bis zu **5 × 3 Tasten** pro Seite (hochkant) bzw. 3 × 5 (quer), Tasten über mehrere Felder (z. B. 2 × 1)
+- Beliebig viele **Seiten** und **Profile**; am Kumiki zum Blättern wischen
+- **Hochkant** (Standard) oder **quer** (z. B. mit Halterung) – Umschalten tauscht Zeilen und Spalten
+- Jede Taste mit Farbe, Symbol (45 eingebaute oder eigenes Bild, automatisch 16 × 16), Label und
+  eigenem Aussehen im Zustand **„an“** (z. B. Mikro stumm = rot)
+- **Profile wechseln automatisch** je nach Programm im Vordergrund (z. B. OBS, Spiel, Teams)
+- Statuszeile am Kumiki: Profil | Seite, Uhrzeit, LIVE/REC und Meldungen
+- Bestätigung per zweitem Tipp für wichtige Tasten (z. B. Stream starten)
+- Umschalt-Tasten: abwechselnd Aktion und Gegenaktion
+
+### Aktionen
+| Bereich | Aktionen |
+| --- | --- |
+| System | Tastenkombination, Text eintippen, Programm oder **Microsoft-Store-App** starten („App auswählen …“), Befehl ausführen |
+| Medien | Play/Pause, Weiter, Zurück, Stopp, Lauter, Leiser, Stumm; Mikrofon stumm/an/umschalten |
+| OBS Studio | Szene wechseln, Quelle ein/aus, Stream und Aufnahme starten/stoppen – Szenen und Quellen per Dropdown |
+| Home Assistant | beliebigen Dienst aufrufen (z. B. Licht schalten), Entitäten per Auswahl |
+| Web | Webseite öffnen, HTTP-Anfrage (Webhooks) |
+| Navigation | Seite oder Profil wechseln, Pause zwischen Aktionen |
+
+Mehrere Aktionen pro Taste laufen nacheinander (Makros).
+
+### Live-Anzeigen auf den Tasten
+| Quelle | Zeigt |
+| --- | --- |
+| Mikrofon | stumm / an |
+| OBS | streamt, nimmt auf, Szene aktiv |
+| Home Assistant | Entität an/aus (Licht, Schalter, Tür …) |
+| **Spotify** | läuft gerade etwas – mit `{song}` („Künstler - Titel“), `{title}` oder `{artist}` im Label |
+| **Twitch** | Kanal live – mit `{viewers}` die Zuschauerzahl (Link einfügen genügt) |
+| **YouTube** | Kanal live – mit `{viewers}` die Zuschauerzahl |
+
+### App und Einrichtung
+- **Einrichtungsassistent:** IP-Adresse des Kumiki eintragen – Widget, Sender, Freigaben und Test laufen
+  automatisch (auch bei passwortgeschützter Geräteseite)
+- **Updates in der Übersicht:** zeigt neue App-Versionen (GitHub-Releases) und ein veraltetes Widget;
+  App-Update mit einem Klick inklusive Prüfsummen-Kontrolle, Widget-Update mit einem Klick
+- Live-Vorschau des Kumiki in der App (Gerät, Vollansicht, Zustand aus/an/live)
+- Rückgängig/Wiederholen, Kopieren/Einfügen von Tasten, Export/Import der Konfiguration
+- Optionaler **Passwortschutz** der Einstellungsseite, Tray-Symbol, Autostart, Protokoll
+- Alles **lokal im Heimnetz**, verschlüsselt (siehe [SECURITY.md](SECURITY.md)), keine Cloud, kein Konto
 
 ## So sieht es aus
 
-**Tasten gestalten** – Seiten links, Live-Vorschau in der Mitte (genau so, wie der Kumiki sie zeichnet),
+**Tasten gestalten** – Seiten links, Live-Vorschau in der Mitte (so, wie der Kumiki sie zeichnet),
 Einstellungen der gewählten Taste rechts. „Zustand: An“ zeigt, wie die Tasten aussehen, wenn z. B. das
-Mikro stumm ist oder OBS streamt.
+Mikro stumm ist oder OBS streamt. Oben rechts: Verbindungen und **Updates**.
 
 ![Hauptansicht der App mit Gerätevorschau](docs/bilder/ui-uebersicht.png)
 
+**Spotify-Taste** – zeigt den laufenden Titel; Tippen = Play/Pause.
+
+![Spotify-Statusquelle im Tasten-Editor](docs/bilder/ui-spotify.png)
+
 **Twitch-Taste** – Link einfügen, fertig: Die Taste wird lila, sobald der Kanal live ist, und zeigt die
-Zuschauerzahl (`{viewers}` im Label).
+Zuschauerzahl.
 
 ![Twitch-Statusquelle im Tasten-Editor](docs/bilder/ui-twitch.png)
 
-**Einrichtung** – IP-Adresse des Kumiki eintragen, auf „Einrichten“ klicken. Die App installiert das
-Widget, koppelt sich, trägt die Freigaben ein und testet die Verbindung.
+**Einrichtung** – IP-Adresse des Kumiki eintragen, auf „Einrichten“ klicken.
 
 ![Einrichtungsassistent](docs/bilder/ui-einrichtung.png)
+
+**Updates** – App und Widget auf einen Blick, Aktualisieren mit einem Klick.
+
+![Updates](docs/bilder/ui-updates.png)
 
 ## Installation
 
@@ -118,6 +158,8 @@ Versionsinfo stecken in `app/cmd/kumikideck/rsrc_windows_amd64.syso` (Quelle: `a
   ausprobiert. Maße und Passungen können noch abweichen.
 - Twitch- und YouTube-Abfrage sind mit nachgebildeten Antworten getestet, noch nicht mit echten Kanälen.
   Die YouTube-Erkennung liest die öffentliche Kanalseite und kann brechen, wenn YouTube sie umbaut.
+- Spotify: liest den Fenstertitel der Spotify-App für Windows (Desktop- oder Store-Version); der
+  Spotify-Webplayer im Browser wird nicht erkannt.
 
 ## Kontakt
 
