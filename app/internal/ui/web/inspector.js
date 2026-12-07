@@ -214,10 +214,6 @@
       h('span', { class: 'hint' }, new RegExp(KD.TAGRE.source).test(t.label || '') ? 'Platzhalter werden live ersetzt (Systemwerte etwa alle 10 s). Am Gerät bis 40 Zeichen – passt es nicht, läuft es als Laufschrift (Aussehen → Laufschrift) oder wird gekürzt.' : 'Am Gerät werden die ersten 12 Zeichen gezeigt.' + (t.label && t.label.length > 12 ? ' Dieses Label wird gekürzt.' : ''))));
     box.appendChild(h('details', { class: 'tags' }, h('summary', null, 'Platzhalter (Zeilenumbruch, Live-Werte)'),
       h('ul', { class: 'small muted' }, ...[['{br}', 'Neue Zeile – bis zu 4 Zeilen, z. B. CPU {cpu}{br}RAM {ram}'], ['{cpu} {ram} {gpu}', 'Auslastung in %'], ['{volume}', 'Gesamtlautstärke'], ['{volume:Spotify.exe}', 'Lautstärke eines Programms'], ['{ha:sensor.temperatur}', 'Wert aus Home Assistant'], ['{uptime}', 'Laufzeit des OBS-Streams'], ['{timer} {timer:name}', 'Restzeit / Stoppuhr (Aktion „Timer“)'], ['{artist} {title} {song}', 'Spotify (Statusquelle „Spotify spielt“)'], ['{viewers}', 'Zuschauer (Twitch/YouTube)']].map(([c, d]) => h('li', null, h('code', null, c), ' – ', d)))));
-    box.appendChild(h('label', { class: 'field' }, h('span', { class: 'lbl' }, '2. Zeile'),
-      h('input', { type: 'text', value: t.label2 || '', placeholder: isOn ? 'wie normal: ' + (base.label2 || '–') : 'optional, z. B. {title}', maxlength: '40',
-        oninput: (e) => set(() => { if (e.target.value) t.label2 = e.target.value; else delete t.label2; }, 'label2' + isOn + b.id) }),
-      h('span', { class: 'hint' }, 'Optional, wird als weitere Zeile angehängt. Mehr Zeilen: {br} im Label (bis zu 4).')));
     if (!isOn) {
       box.appendChild(KD.switchEl(base.showLabel !== false, (v) => set(() => { base.showLabel = v; }, null, false), 'Label anzeigen'));
       box.appendChild(KD.switchEl(!base.hideIcon, (v) => set(() => { if (v) delete base.hideIcon; else base.hideIcon = true; }, null, false), 'Symbol anzeigen'));
@@ -268,12 +264,12 @@
     if (kind === 'spotify.playing') {
       const sp = S.status && S.status.spotify;
       const o = b.on || (b.on = {});
-      const two = !!o.label2;
-      const artist = /\{artist\}/.test((o.label || '') + (o.label2 || ''));
+      const two = (o.label || '').includes('{br}');
+      const artist = /\{artist\}/.test(o.label || '');
       const apply = (tw, ar) => set(() => {
         b.on = b.on || {};
-        if (tw) { b.on.label = ar ? '{artist}' : '{title}'; if (ar) b.on.label2 = '{title}'; else delete b.on.label2; }
-        else { delete b.on.label2; b.on.label = ar ? '{artist} | {title}' : '{title}'; }
+        delete b.on.label2;
+        b.on.label = tw && ar ? '{artist}{br}{title}' : ar ? '{artist} | {title}' : '{title}';
         if (!b.style.scroll) b.style.scroll = 40;
       }, null, false);
       box.appendChild(KD.fieldDiv('Anzeige', KD.segmented([['one', 'Eine Zeile'], ['two', 'Zwei Zeilen']], two ? 'two' : 'one', (v) => apply(v === 'two', artist), 'Anzeige des Titels'), two ? 'Oben Künstler, unten Titel.' : 'Künstler | Titel in einer Zeile. Zu lang? Dann läuft der Text durch (Tempo unter „Aussehen“ → Laufschrift).'));

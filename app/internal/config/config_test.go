@@ -268,3 +268,16 @@ func TestTransposeAndPortraitMigration(t *testing.T) {
 		t.Fatal("zweite Migration darf nichts ändern")
 	}
 }
+
+func TestMigrateLabel2(t *testing.T) {
+	c := validCfg(t)
+	b := &c.Profiles[0].Pages[0].Buttons[0]
+	b.Style.Label, b.Style.Label2 = "CPU", "{cpu}"
+	b.On.Label, b.On.Label2 = "", "{title}"
+	if ch, err := c.Migrate(); err != nil || !ch {
+		t.Fatal(ch, err)
+	}
+	if b.Style.Label != "CPU{br}{cpu}" || b.Style.Label2 != "" || b.On.Label != "{title}" || b.On.Label2 != "" {
+		t.Fatalf("%+v %+v", b.Style, b.On)
+	}
+}

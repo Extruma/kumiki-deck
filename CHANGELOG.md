@@ -3,6 +3,12 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.6.5 – 2026-12-07
+
+- Das Eingabefeld „2. Zeile“ entfällt – Zeilen schreibt man direkt ins Label mit `{br}`. Bestehende
+  Einträge werden beim Start automatisch ins Label übernommen (`Label{br}2. Zeile`).
+- Spotify „Zwei Zeilen“ nutzt jetzt `{artist}{br}{title}`.
+
 ## 0.6.4 – 2026-12-07
 
 - **Mehrere Zeilen mit `{br}`:** bis zu 4 Zeilen pro Taste, z. B. `CPU {cpu}{br}RAM {ram}{br}GPU {gpu}` –

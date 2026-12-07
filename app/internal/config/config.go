@@ -404,6 +404,24 @@ func (c *Config) KeepSecrets(old *Config) {
 // (eingeschaltet, ntfy.sh), falls es fehlt. Liefert true, wenn sich etwas geändert hat.
 func (c *Config) Migrate() (bool, error) {
 	changed := false
+	// 0.6.5: „2. Zeile“ wird Teil des Labels ({br}) – ein Eingabefeld weniger.
+	for pi := range c.Profiles {
+		for gi := range c.Profiles[pi].Pages {
+			for bi := range c.Profiles[pi].Pages[gi].Buttons {
+				b := &c.Profiles[pi].Pages[gi].Buttons[bi]
+				for _, p := range [][2]*string{{&b.Style.Label, &b.Style.Label2}, {&b.On.Label, &b.On.Label2}} {
+					if *p[1] != "" {
+						if *p[0] != "" {
+							*p[0] += "{br}"
+						}
+						*p[0] += *p[1]
+						*p[1] = ""
+						changed = true
+					}
+				}
+			}
+		}
+	}
 	// 0.4: hochkant ist Standard – bestehende (quer angelegte) Seiten werden gedreht.
 	if !c.General.OrientSet {
 		c.General.OrientSet = true
