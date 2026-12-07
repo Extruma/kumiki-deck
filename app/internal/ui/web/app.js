@@ -382,10 +382,10 @@
     return null;
   }
   const svgOnly = (b, on) => { const o = b.on || {}; const img = (on && o.image) || (on && o.icon ? '' : b.style.image) || ''; return !!img && KD.isSvg(img); };
-  /* Seitenbudget (PROTOCOL.md §3): Statuszeile 4 + je Taste Rechteck + Symbol + Label <= 32 Einträge, <= 4096 Sprite-Pixel. */
+  /* Seitenbudget (PROTOCOL.md §3): Statuszeile 1 + je Taste Rechteck + Symbol + Label <= 32 Einträge, <= 4096 Sprite-Pixel. */
   function localBudget(pg) {
     const t = (pg.buttons || []).map((b) => ({ sym: !!deviceSymbol(b, false), lab: b.style.showLabel !== false && !!(b.style.label || '').trim() }));
-    const calc = (dropLab, dropSym) => { let e = 4, px = 0; t.forEach((x) => { const sym = x.sym && !dropSym, lab = x.lab && !(dropLab && x.sym); e += 1 + (sym ? 1 : 0) + (lab ? 1 : 0); if (sym) px += 256; }); return { entries: e, pixels: px }; };
+    const calc = (dropLab, dropSym) => { let e = 1, px = 0; t.forEach((x) => { const sym = x.sym && !dropSym, lab = x.lab && !(dropLab && x.sym); e += 1 + (sym ? 1 : 0) + (lab ? 1 : 0); if (sym) px += 256; }); return { entries: e, pixels: px }; };
     const ok = (b) => b.entries <= 32 && b.pixels <= 4096;
     const full = calc(false, false); /* wie die App: Zahlen der vollen Darstellung */
     const mode = ok(full) ? 'voll' : ok(calc(true, false)) ? 'symbol' : 'label';
@@ -428,8 +428,12 @@
     const border = full && KD.normHex(s.border) ? '2px solid #' + KD.normHex(s.border) : '1px solid rgba(255,255,255,.07)';
     const fs = full ? s.fontSize || 14 : 14;
     const hasErr = S.err && S.err.bid === b.id && S.err.pi === S.pi && S.err.gi === S.gi;
-    const gsz = Math.round(Math.max(14, Math.min(w, hh) * (showLabel && shown ? 0.46 : 0.62)));
-    const sprPx = 16 * Math.max(1, Math.min(6, Math.floor(Math.min(w, hh) * (showLabel && shown ? 0.46 : 0.62) / 16)));
+    const gsz = Math.round(Math.max(14, Math.min(w, hh) * (showLabel && shown ? 0.56 : 0.75)));
+    /* wie das Widget: ganzzahlige Vergrößerung des 16×16-Symbols, höchstens 85 % der Tastenkante */
+    const lab = showLabel && !!shown;
+    let sv = Math.min(Math.floor((w - 4) / 16), Math.floor((hh - 6 - (lab ? 18 : 0)) / 16), Math.floor(Math.min(w, hh) * 0.85 / 16));
+    if (lab && w >= 2 * hh) sv = Math.min(Math.floor((hh - 6) / 16), 5);
+    const sprPx = 16 * Math.max(1, sv);
     const el = h('div', {
       class: 'key' + (b.id === S.sel ? ' selected' : '') + (hasErr ? ' has-err' : ''), role: 'button', tabindex: -1, 'data-id': b.id, 'data-r': b.row, 'data-c': b.col,
       'aria-label': 'Taste ' + (label || b.id) + ', Zeile ' + (b.row + 1) + ', Spalte ' + (b.col + 1) + (b.rowSpan * b.colSpan > 1 ? ', ' + b.colSpan + ' mal ' + b.rowSpan + ' Felder' : '') + (b.id === S.sel ? ', ausgewählt' : ''),
@@ -437,9 +441,9 @@
       style: { left: G.GX + b.col * (cw + G.GAP) + 'px', top: G.GY + b.row * (ch + G.GAP) + 'px', width: w + 'px', height: hh + 'px', background: '#' + bg, color: '#' + fg, borderRadius: radius, border }
     });
     if (img) el.appendChild(h('div', { class: 'key-img', style: { backgroundImage: 'url("/assets/' + encodeURIComponent(img) + '")', borderRadius: 'inherit' } }));
-    const inner = h('div', { class: 'key-in' });
+    const inner = h('div', { class: 'key-in' + (!full && lab && sym && !dropSym && w >= 2 * hh ? ' row' : '') });
     if (full) { if (icon && KD.GLYPHS[icon]) inner.appendChild(KD.glyph(icon, gsz, 'kg')); }
-    else if (sym && !dropSym) inner.appendChild(KD.spriteCanvas(sym.kind, sym.id, sprPx, 'kspr', (cv) => { if (sym.kind === 'icon' && KD.GLYPHS[sym.id]) cv.replaceWith(KD.glyph(sym.id, gsz, 'kg')); }, fg));
+    else if (sym && !dropSym) inner.appendChild(KD.spriteCanvas(sym.kind, sym.id, sprPx, 'kspr', (cv) => { if (sym.kind === 'icon' && KD.GLYPHS[sym.id]) cv.replaceWith(KD.glyph(sym.id, sprPx, 'kg')); }, fg));
     if (showLabel) inner.appendChild(h('span', { class: 'kl', style: { fontSize: fs + 'px', fontWeight: full && s.bold ? '700' : '600', fontFamily: full && s.font ? KD.cssFont(s.font) : 'system-ui, sans-serif', textShadow: img ? '0 1px 3px rgba(0,0,0,.7)' : 'none' } }, shown));
     el.appendChild(inner);
     if (full && phase2(b)) el.appendChild(h('span', { class: 'p2', title: 'Nur in der Vollansicht – am Gerät nicht möglich' }));
@@ -462,7 +466,7 @@
         h('span', { class: 'bud-est', title: bud.est ? 'Die App berechnet das Budget beim Speichern; bis dahin ist es eine Schätzung.' : 'Von der App berechnet (Modell am Gerät)' }, bud.est ? 'geschätzt' : 'von der App')),
       h('div', { class: 'bud-ms' }, bar('Einträge', bud.entries, 32), bar('Sprite-Pixel', bud.pixels, 4096)),
       h('p', { class: 'bud-t' }, warn ? KD.ico('warn', 15) : null, h('span', null,
-        'Der Kumiki zeichnet je Seite höchstens 32 Einträge und 4096 Sprite-Pixel (Statuszeile 4, je Taste Rechteck, Symbol und Label). ',
+        'Der Kumiki zeichnet je Seite höchstens 32 Einträge und 4096 Sprite-Pixel (Statuszeile 1, je Taste Rechteck, Symbol und Label). ',
         warn ? (mode === 'symbol'
           ? h('strong', null, 'Diese Seite ist zu voll: Bei Tasten mit Symbol entfällt am Gerät das Label. Für beides zugleich: höchstens 10 Tasten, oder Symbole weglassen. ')
           : h('strong', null, 'Diese Seite ist viel zu voll: Am Gerät entfallen die Symbole, nur Labels bleiben. Weniger Tasten oder Symbole nutzen. '))

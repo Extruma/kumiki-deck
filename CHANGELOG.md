@@ -11,6 +11,12 @@ Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-de
 - Mikrofon-Anzeige aus der Statuszeile entfernt (App-Vorschau und Gerät).
 - Die Schaltflächen „Kopieren / Einfügen / Löschen“ über der Vorschau sind entfernt – dieselben
   Funktionen gibt es unten im Tasten-Editor und per Strg+C / Strg+V / Entf.
+- Bei sehr vollen Seiten (über 28 Einträge) fällt die Statuszeile auf eine kompakte, zentrierte
+  Zeile zurück, damit alle Tasten Symbol und Label behalten.
+- **Größere Symbole:** Das Widget vergrößert Symbole bis 85 % der Tastenkante (vorher 70 %), breite
+  Tasten zeigen Symbol und Label nebeneinander. Die Vorschau in der App rechnet jetzt genauso.
+- **20 neue Symbole:** Browser, E-Mail, Spiel, Musik, Kopfhörer, Handy, Bildschirm, Video, Foto,
+  Kalender, Einstellungen, Person, Herz, Suche, Download, Konsole, Code, Glocke, Einkauf, Cloud.
 - Nach der Aktualisierung einmal *Einstellungen → Widget-Update* ausführen.
 
 ## 0.5.4 – 2026-12-07

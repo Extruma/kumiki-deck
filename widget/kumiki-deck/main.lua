@@ -3,8 +3,8 @@
 local W,H,M,G,T0,RO=480,320,8,8,36,90
 local S,F,ty,TB,TS=string,string.format,type,"table","string"
 local m,page,stat,ob,ic,cur=nil,1,{m=0,l=0,r=0},nil,{},nil
-local busy,busyAt,lastGet,nextGet,want,pq=nil,0,-99999,0,false,{}
-local fails,offline,perr,stq,ljn=0,false,nil,nil,nil
+local busy,busyAt,lastGet,nG,want,pq=nil,0,-99999,0,false,{}
+local fails,ofl,perr,stq,ljn=0,false,nil,nil,nil
 local nid,hl,fx,msg,msgT,lastExt,lastMin=0,nil,nil,nil,0,-999999,-1
 local function fl(a) return tonumber(F("%d",a-a%1)) end
 local function iv(n) if ty(n)=="number" and n>-1e15 and n<1e15 then return fl(n) end return 0 end
@@ -75,7 +75,7 @@ end
 local function pk(on,a,o) if on and ty(o)==TS and o~="" then return o end return str(a) end
 -- Budget (PROTOCOL 3): <= 32 Eintraege, <= 4096 Sprite-Pixel je Szene
 local function fit(it)
- local n,px=4,0
+ local n,px=1,0
  for _,v in ipairs(it) do
   n=n+1+(v.lab and 1 or 0)
   if v.ik then n=n+1 px=px+v.sw*v.sh end
@@ -144,9 +144,9 @@ local function cell(v,out)
   if ls then txt(x+fl((w-tw())/2),y+fl((h-lh)/2)) end
   return
  end
- local cap=fl(mn(w,h)*7/10/mx(sym.w,sym.h))
- local sv=mn(mn(fl((w-8)/sym.w),fl((h-8-(ls and lh+4 or 0))/sym.h)),cap)
- local sh=mn(fl((h-8)/sym.h),4)
+ local cap=fl(mn(w,h)*17/20/mx(sym.w,sym.h))
+ local sv=mn(mn(fl((w-4)/sym.w),fl((h-6-(ls and lh+2 or 0))/sym.h)),cap)
+ local sh=mn(fl((h-6)/sym.h),5)
  if ls and w>=2*h and sh>=1 then
   local ls2,lt2=lfit(v.lab,w-8-sym.w*sh-8)
   if ls2 then
@@ -163,25 +163,27 @@ local function cell(v,out)
   if ls then txt(x+fl((w-tw())/2),y+fl((h-lh)/2)) end
   return
  end
- local top=y+fl((h-sym.h*sv-(ls and lh+4 or 0))/2)
+ local top=y+fl((h-sym.h*sv-(ls and lh+2 or 0))/2)
  out[#out+1]={type="sprite",x=x+fl((w-sym.w*sv)/2),y=top,scale=sv,palette=sym.pal,frames={sym.rows}}
- if ls then txt(x+fl((w-tw())/2),top+sym.h*sv+4) end
+ if ls then txt(x+fl((w-tw())/2),top+sym.h*sv+2) end
 end
 -- Statuszeile wie in der App: links Punkt + "PC" (+ LIVE/REC), Mitte Profil | Seite oder Meldung, rechts Uhrzeit
-local function status(I)
+local function status(I,k)
  local d,e=kumiki.datetime()
- if msg and now()<msgT then e=msg elseif perr then e=perr elseif not m then e="Modell fehlt" elseif offline then e="PC offline" end
+ if msg and now()<msgT then e=msg elseif perr then e=perr elseif not m then e="Modell fehlt" elseif ofl then e="PC offline" end
  local pg=m and m.pages[page]
  local ct=e or (m and str(m.pn)~="" and utr(m.pn,16).." | " or "")..(pg and utr(str(pg.n),16) or "")
  local tm=d and F("%02d:%02d",iv(d.hour),iv(d.min)) or ""
  local ind=(stat.l==1 and " LIVE" or "")..(stat.r==1 and " REC" or "")
+ if k>28 then ct,ind,tm=ct..ind.."  "..tm,"","" end
  local s,c,n=3
  repeat s=s-1 c=fl(13*s/2) local a,b=4+#ind,#tm+1 n=fl((W-2*M)/c)-2*(a>b and a or b) until s<2 or ulen(ct)<=n
  ct=utr(ct,n)
  local y,R=18-4*s,"#FF6B6B"
  local function t(x,v,k) if v~="" then I[#I+1]={type="text",x=x,y=y,size=s,text=v,color=k or "text"} end end
- I[#I+1]={type="rect",x=M,y=y+4*s-4,w=8,h=8,color=(perr or offline or not m) and "#E5484D" or "#30A46C"}
- t(M+12,"PC"..ind,ind~="" and R)
+ if k<=28 then
+ I[#I+1]={type="rect",x=M,y=y+4*s-4,w=8,h=8,color=(perr or ofl or not m) and "#E5484D" or "#30A46C"}
+ t(M+12,"PC"..ind,ind~="" and R) end
  t(fl((W-ulen(ct)*c)/2),ct,e and R)
  t(W-M-#tm*c,tm)
 end
@@ -208,21 +210,22 @@ local function draw()
  step(2)
  local e=pc[page]
  if e then cur,cc,cpg=e[1],e[2],page end
- local items={}
- status(items)
+ local I,k={},0
+ if cur then for i=1,#cur do k=k+#cc[i] end end
+ status(I,k)
  if m and cur then
   for i,v in ipairs(cur) do
    local o=cc[i]
    local r,c=o[1],nil
    if hl and hl.p==cpg and hl.n==v.n then c=mix(r.color,"#FFFFFF",38)
    elseif fx and fx.p==cpg and fx.n==v.n then c=mix(r.color,fx.ok and "#30A46C" or "#E5484D",60) end
-   items[#items+1]=c and {type="rect",x=r.x,y=r.y,w=r.w,h=r.h,color=c} or r
-   for j=2,#o do items[#items+1]=o[j] end
+   I[#I+1]=c and {type="rect",x=r.x,y=r.y,w=r.w,h=r.h,color=c} or r
+   for j=2,#o do I[#I+1]=o[j] end
   end
  else
-  items[#items+1]={type="text",x=M,y=120,size=3,text=m and "Lade ..." or "Modell fehlt",color="text"}
+  I[#I+1]={type="text",x=M,y=120,size=3,text=m and "Lade ..." or "Modell fehlt",color="text"}
  end
- kumiki.canvas({rotation=RO,items=items})
+ kumiki.canvas({rotation=RO,items=I})
 end
 local function fetch(t)
  lastGet,want=t,false
@@ -230,15 +233,15 @@ local function fetch(t)
  if ok then busy,busyAt="model",t pq[#pq+1]="m"
  else
   fails=fails+1
-  offline=true
-  nextGet=t+15000
+  ofl=true
+  nG=t+15000
   draw()
  end
 end
 local function pump()
  local t=now()
  if busy or #pq>0 then return end
- if (want or t>=nextGet) and t-lastGet>=5200 then fetch(t) end
+ if (want or t>=nG) and t-lastGet>=5200 then fetch(t) end
 end
 local function gotModel(status,body,err)
  local t=now()
@@ -246,19 +249,19 @@ local function gotModel(status,body,err)
  if not err and status==200 then d=kumiki.json(body) end
  if ty(d)~=TB or ty(d.pages)~=TB or #d.pages<1 then
   fails=fails+1
-  offline=true
+  ofl=true
   perr=(status==401 or status==403) and "PC-Token falsch" or nil
-  nextGet=t+(fails<3 and 10000 or 30000)
+  nG=t+(fails<3 and 10000 or 30000)
   draw()
   return
  end
  local first=m==nil
  if not (m and iv(m.seq)==iv(d.seq)) then ic={} end
  need=true
- m,fails,offline,perr=d,0,false,nil
+ m,fails,ofl,perr=d,0,false,nil
  local hk=iv(d.hk)==1
  if (W<H)~=hk then W,H,RO=H,W,hk and 0 or 90 need=true end
- nextGet=t+((t-lastExt<180000) and 300000 or 60000)
+ nG=t+((t-lastExt<180000) and 300000 or 60000)
  if first then page,ljn=iv(d.pg)+1,d.jn elseif d.jn~=ljn then ljn=d.jn page=iv(d.j)+1 end
  if page<1 or page>#d.pages then page=1 end
  if not (stq and stq>iv(d.seq)) then
@@ -361,7 +364,7 @@ function on_tick()
  if mi~=lastMin then lastMin=mi dirty=true end
  if m and (need or not allb) then dirty=true end
  if busy and t-busyAt>25000 then
-  fails=fails+1 offline=true nextGet=t+15000
+  fails=fails+1 ofl=true nG=t+15000
   busy,pq=nil,{}
   dirty=true
  end

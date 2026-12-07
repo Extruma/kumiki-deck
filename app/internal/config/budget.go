@@ -13,13 +13,13 @@ import (
 // Grenzen einer Canvas-Szene (PROTOCOL.md §0/§3).
 const (
 	MaxSceneEntries = 32
-	StatusEntries   = 4 // Statuszeile: Punkt, „PC“, Profil | Seite, Uhrzeit
+	StatusEntries   = 1 // Statuszeile mindestens 1 Eintrag (bei vollen Seiten kompakt, sonst 4)
 	MaxScenePixels  = 4096
 	SpritePixels    = sprite.Size * sprite.Size
 )
 
 // Budget beschreibt, was eine Seite auf dem Kumiki braucht. Entries/Pixels gelten für
-// die volle Darstellung (Rechteck + Symbol + Label je Taste, plus 4 Einträge Statuszeile);
+// die volle Darstellung (Rechteck + Symbol + Label je Taste, plus 1 Eintrag Statuszeile – bei Platz zeichnet das Widget sie mit 4 Einträgen);
 // Mode ist die Darstellung, die passt: "voll", "symbol" (Label entfällt bei Tasten mit
 // Symbol) oder "label" (zusätzlich entfällt das Symbol bei Tasten mit Label).
 type Budget struct {

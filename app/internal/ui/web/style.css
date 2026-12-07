@@ -179,6 +179,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .key.drop-file, .cell-empty.drop-file { box-shadow: 0 0 0 3px var(--ok); }
 .key-img { position: absolute; inset: 0; background-size: cover; background-position: center; }
 .key-in { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; width: 100%; height: 100%; pointer-events: none; min-width: 0; }
+.key-in.row { flex-direction: row; gap: 8px; }
 .kl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15; }
 .kg { flex: none; }
 .p2 { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px rgba(0,0,0,.55); pointer-events: none; }

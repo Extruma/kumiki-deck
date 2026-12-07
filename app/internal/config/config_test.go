@@ -214,7 +214,7 @@ func TestRelaySenderSecrets(t *testing.T) {
 func TestPageBudget(t *testing.T) {
 	c := validCfg(t)
 	pg := &c.Profiles[0].Pages[0] // 8 Tasten mit Symbol und Label
-	if b := PageBudget(pg); b.Mode != "voll" || b.Entries != 1+8*3 || b.Pixels != 8*256 {
+	if b := PageBudget(pg); b.Mode != "voll" || b.Entries != StatusEntries+8*3 || b.Pixels != 8*256 {
 		t.Fatalf("%+v", b)
 	}
 	if len(c.Warnings()) != 0 {

@@ -205,7 +205,7 @@ func TestModelShape(t *testing.T) {
 	// UI-Modell mit Budget
 	var mu Model
 	json.Unmarshal(e.ModelUI(), &mu)
-	if bud := mu.Pages[0].Budget; bud == nil || bud.Mode != "voll" || bud.Entries != 1+7*3 || bud.Pixels != 7*256 {
+	if bud := mu.Pages[0].Budget; bud == nil || bud.Mode != "voll" || bud.Entries != config.StatusEntries+7*3 || bud.Pixels != 7*256 {
 		t.Fatalf("Budget: %+v", bud)
 	}
 }

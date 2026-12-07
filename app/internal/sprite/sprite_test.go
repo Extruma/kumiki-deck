@@ -33,7 +33,7 @@ func checkShape(t *testing.T, s Sprite) {
 }
 
 func TestGlyphs(t *testing.T) {
-	if len(Names()) != 25 {
+	if len(Names()) != 45 {
 		t.Fatalf("%d Glyphen", len(Names()))
 	}
 	for _, n := range Names() {

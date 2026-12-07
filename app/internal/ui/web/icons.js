@@ -29,13 +29,34 @@
     'lock': '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     'power': '<path d="M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0"/>',
     'timer': '<circle cx="12" cy="13" r="7.5"/><path d="M12 13V9M9 3h6"/>',
-    'star': '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
+    'star': '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    'globe': '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+    'mail': '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    'game': '<path d="M7 7h10a5 5 0 0 1 0 10l-2-2H9l-2 2A5 5 0 0 1 7 7z"/><path d="M8 10v4M6 12h4M16 11h.01M17 13h.01"/>',
+    'music': '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    'headset': '<path d="M4 17v-5a8 8 0 0 1 16 0v5"/><rect x="3" y="14" width="4" height="7" rx="1"/><rect x="17" y="14" width="4" height="7" rx="1"/>',
+    'phone': '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+    'monitor': '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    'tv': '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 3l4 4 4-4"/>',
+    'photo': '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>',
+    'calendar': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    'gear': '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+    'user': '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    'heart': '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>',
+    'search': '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-5-5"/>',
+    'download': '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
+    'terminal': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+    'code': '<path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>',
+    'bell': '<path d="M6 17v-6a6 6 0 0 1 12 0v6l2 2H4z"/><path d="M10 22h4"/>',
+    'cart': '<path d="M2 4h3l3 11h11l2-8H6.5"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>',
+    'cloud': '<path d="M7 19h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 10a4.5 4.5 0 0 0 1 9z"/>'
   };
   KD.GLYPH_NAMES = {
     'mic': 'Mikrofon', 'mic-off': 'Mikrofon aus', 'rec': 'Aufnahme', 'live': 'Live', 'play': 'Wiedergabe', 'pause': 'Pause',
     'next': 'Weiter', 'prev': 'Zurück', 'vol-up': 'Lauter', 'vol-down': 'Leiser', 'mute': 'Stumm', 'scene': 'Szene',
     'cam': 'Kamera', 'light': 'Licht', 'home': 'Start', 'chat': 'Chat', 'text': 'Text', 'app': 'Programm', 'link': 'Link',
-    'folder': 'Ordner', 'back': 'Zurück-Pfeil', 'lock': 'Sperren', 'power': 'Ein/Aus', 'timer': 'Timer', 'star': 'Stern'
+    'folder': 'Ordner', 'back': 'Zurück-Pfeil', 'lock': 'Sperren', 'power': 'Ein/Aus', 'timer': 'Timer', 'star': 'Stern',
+    'globe': 'Browser', 'mail': 'E-Mail', 'game': 'Spiel', 'music': 'Musik', 'headset': 'Kopfhörer', 'phone': 'Handy', 'monitor': 'Bildschirm', 'tv': 'Video', 'photo': 'Foto', 'calendar': 'Kalender', 'gear': 'Einstellungen', 'user': 'Person', 'heart': 'Herz', 'search': 'Suche', 'download': 'Download', 'terminal': 'Konsole', 'code': 'Code', 'bell': 'Glocke', 'cart': 'Einkauf', 'cloud': 'Cloud'
   };
   KD.UI = {
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
