@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Kumiki Deck – Copyright 2026 Yannik Blees / Extruma. MIT License. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Kumiki Deck</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#stageDev">Zur Geräte-Vorschau springen</a>
+<header id="top">
+  <div class="brand" aria-label="Kumiki Deck">
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#F57A1F"/><path d="M8 9h6v6H8zM18 9h6v6h-6zM8 19h6v4H8zM18 19h6v4h-6z" fill="#161008"/></svg>
+    <span>Kumiki <b>Deck</b></span>
+  </div>
+  <div class="profile" id="profileBox" role="group" aria-label="Profil"></div>
+  <div class="spacer"></div>
+  <div id="statuses" class="statuses" role="group" aria-label="Verbindungsstatus" aria-live="off"></div>
+  <div class="tools" role="toolbar" aria-label="Bearbeiten">
+    <button id="undoBtn" class="icon-btn" type="button" title="Rückgängig (Strg+Z)" aria-label="Rückgängig"></button>
+    <button id="redoBtn" class="icon-btn" type="button" title="Wiederholen (Strg+Y)" aria-label="Wiederholen"></button>
+    <button id="settingsBtn" class="icon-btn" type="button" title="Einstellungen" aria-label="Einstellungen"></button>
+  </div>
+  <span id="dirtyHint" class="dirty" role="status"></span>
+  <button id="saveBtn" class="btn" type="button" title="Speichern (Strg+S)">Speichern</button>
+</header>
+<div id="banner"></div>
+<main id="app">
+  <aside id="side" aria-label="Seiten und Raster"></aside>
+  <section id="stage" aria-label="Geräte-Vorschau">
+    <div id="stageTools" class="stage-tools"></div>
+    <div id="stageDev" class="stage-dev"></div>
+    <div id="stageMeta" class="stage-meta"></div>
+    <div id="stageInfo" class="stage-info"></div>
+  </section>
+  <aside id="insp" aria-label="Tasten-Inspektor"></aside>
+</main>
+<div id="toasts" aria-live="polite"></div>
+<noscript><p style="padding:2rem;color:#fff">Kumiki Deck braucht JavaScript im Browser.</p></noscript>
+<script src="icons.js"></script>
+<script src="util.js"></script>
+<script src="app.js"></script>
+<script src="inspector.js"></script>
+<script src="settings.js"></script>
+</body>
+</html>

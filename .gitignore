@@ -1,0 +1,10 @@
+# Bauergebnisse
+*.exe
+app/kumikideck
+widget/build/
+widget/preview/*.png
+widget/preview/scenes.json
+# Editor / System
+.DS_Store
+Thumbs.db
+*.swp

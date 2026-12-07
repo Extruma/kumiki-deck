@@ -1,0 +1,771 @@
+// Copyright 2026 Yannik Blees / Extruma. MIT License.
+
+// Package engine führt Tastenaktionen aus (CONFIG.md), verwaltet Seiten-/Profilzustand
+// und Statusquellen, erzeugt das Modell v2 für das Gerät (PROTOCOL.md §3) und die
+// Ereignisse für den lokalen Sender (§4).
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/extruma/kumiki-deck/internal/config"
+	"github.com/extruma/kumiki-deck/internal/ha"
+	"github.com/extruma/kumiki-deck/internal/logx"
+	"github.com/extruma/kumiki-deck/internal/obs"
+	"github.com/extruma/kumiki-deck/internal/platform"
+	"github.com/extruma/kumiki-deck/internal/relay"
+	"github.com/extruma/kumiki-deck/internal/sender"
+	"github.com/extruma/kumiki-deck/internal/sprite"
+)
+
+// Zeitkonstanten (in Tests überschreibbar).
+var (
+	ActionTimeout  = 5 * time.Second // je Einzelaktion
+	ConfirmWindow  = 2 * time.Second
+	FeedbackWindow = 5 * time.Second // so lange steht f (Rückmeldung zur letzten Taste) im Zustand
+	MsgDuration    = 5 * time.Second
+	PollInterval   = time.Second
+	TotalRunBudget = 60 * time.Second
+)
+
+// OBS ist der von der Engine genutzte Teil des OBS-Clients.
+type OBS interface {
+	State() obs.State
+	SetScene(ctx context.Context, scene string) error
+	Stream(ctx context.Context, do string) error
+	Record(ctx context.Context, do string) error
+	Source(ctx context.Context, scene, source, do string) error
+}
+
+// HA ist der von der Engine genutzte Teil des Home-Assistant-Clients.
+type HA interface {
+	OnState(entity string) (on, known bool)
+	CallService(ctx context.Context, domain, service, entity string, data map[string]any) error
+}
+
+// Notifier nimmt Ereignisse für den lokalen Sender entgegen (sender.Publisher):
+// "st" = Zustand geändert, "rl" = Modell neu laden. Darf nicht blockieren.
+type Notifier interface {
+	Notify(kind string)
+}
+
+type noopNotifier struct{}
+
+func (noopNotifier) Notify(string) {}
+
+// Options für New.
+type Options struct {
+	Store     *config.Store
+	Platform  platform.Platform
+	OBS       OBS // darf nil sein
+	HA        HA  // darf nil sein
+	Log       *logx.Logger
+	Notifier  Notifier      // darf nil sein
+	Sprites   *sprite.Cache // eigene Bilder; nil = nur Glyphen
+	Now       func() time.Time
+	OnRelayed func() // nach jedem gültigen Relais-Tastendruck (Gerät gilt als verbunden)
+}
+
+// Engine ist die Aktions-Engine.
+type Engine struct {
+	store     *config.Store
+	plat      platform.Platform
+	obs       OBS
+	ha        HA
+	log       *logx.Logger
+	notifier  Notifier
+	sprites   *sprite.Cache
+	now       func() time.Time
+	http      *http.Client
+	onRelayed func()
+
+	ctx    context.Context
+	cancel context.CancelFunc
+	pushCh chan struct{}
+
+	mu            sync.Mutex
+	lastActive    string
+	manualProfile string
+	autoProfile   string
+	lastFg        string
+	pageIdx       map[string]int
+	toggles       map[string]bool
+	confirmKey    string
+	confirmAt     time.Time
+	fb            []int // [seite, zelle, 1|0] der letzten Taste
+	fbAt          time.Time
+	fbN           int // zählt Rückmeldungen (gleiche Werte → trotzdem neues Ereignis)
+	jump          int // Zielseite der letzten Aktion „page“
+	jumpAt        time.Time
+	jumpN         int // zählt Seitensprünge
+	msg           string
+	msgAt         time.Time
+	msgN          int
+	mic           bool
+	micSupported  bool
+	seq           int64
+	cfgSig        string              // Signatur der modellrelevanten Konfiguration
+	hist          map[int64]histModel // ausgelieferte Modelle: Zelle → Taste (für Tipps auf älterem Modell)
+	lastStateSig  string
+	warned        map[string]bool // Log-Warnungen nur einmal je Anlass
+}
+
+// New erzeugt die Engine. Start mit Run.
+func New(o Options) *Engine {
+	if o.Log == nil {
+		o.Log = logx.Discard()
+	}
+	if o.Notifier == nil {
+		o.Notifier = noopNotifier{}
+	}
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	e := &Engine{
+		store: o.Store, plat: o.Platform, obs: o.OBS, ha: o.HA, log: o.Log, notifier: o.Notifier,
+		sprites: o.Sprites, now: o.Now, onRelayed: o.OnRelayed,
+		http:   &http.Client{Timeout: 5 * time.Second},
+		ctx:    ctx,
+		cancel: cancel,
+		pushCh: make(chan struct{}, 1),
+		// seq startet bei der Unix-Zeit in ms, damit es nach einem Neustart der App größer
+		// ist als zuvor und das Widget ein altes Modell sicher erkennt.
+		seq:     o.Now().UnixMilli(),
+		pageIdx: map[string]int{},
+		toggles: map[string]bool{},
+		warned:  map[string]bool{},
+	}
+	cfg := e.store.Current()
+	e.lastActive = cfg.ActiveProfile
+	e.manualProfile = cfg.ActiveProfile
+	e.cfgSig = modelSig(cfg)
+	e.store.Subscribe(e.onConfig)
+	return e
+}
+
+// SetNotifier setzt den Ereignis-Empfänger (vor Run aufrufen).
+func (e *Engine) SetNotifier(n Notifier) {
+	e.mu.Lock()
+	e.notifier = n
+	e.mu.Unlock()
+}
+
+func (e *Engine) notify(kind string) {
+	e.mu.Lock()
+	n := e.notifier
+	e.mu.Unlock()
+	n.Notify(kind)
+}
+
+func (e *Engine) onConfig(cfg *config.Config) {
+	e.mu.Lock()
+	if cfg.ActiveProfile != e.lastActive || cfg.Profile(e.manualProfile) == nil {
+		e.manualProfile = cfg.ActiveProfile
+	}
+	e.lastActive = cfg.ActiveProfile
+	if e.autoProfile != "" && cfg.Profile(e.autoProfile) == nil {
+		e.autoProfile = ""
+	}
+	e.lastFg = "" // Zuordnung neu prüfen (match könnte sich geändert haben)
+	e.warned = map[string]bool{}
+	e.mu.Unlock()
+	// Nur ein neues Modell (neue seq), wenn sich Tasten, Seiten oder Aussehen geändert
+	// haben – nicht bei Zugangsdaten, Relais, Sender oder OBS-/HA-Verbindung.
+	sig := modelSig(cfg)
+	e.mu.Lock()
+	same := e.cfgSig != "" && e.cfgSig == sig
+	e.cfgSig = sig
+	e.mu.Unlock()
+	if same {
+		e.Changed()
+		return
+	}
+	for _, w := range cfg.Warnings() {
+		e.log.Infof("Hinweis: %s (%s)", w.Msg, w.Path)
+	}
+	e.Reload()
+}
+
+// Reload vergibt eine neue seq und meldet „neu laden“ an das Widget (nach Konfig-
+// änderung, Profil- oder Seitenwechsel vom PC aus).
+func (e *Engine) Reload() {
+	e.mu.Lock()
+	n := e.now().UnixMilli()
+	if n <= e.seq {
+		n = e.seq + 1
+	}
+	e.seq = n
+	e.mu.Unlock()
+	e.notify(sender.KindReload)
+	e.Changed()
+}
+
+// Seq liefert die seq des aktuellen Modells.
+func (e *Engine) Seq() int64 {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.seq
+}
+
+// Changed signalisiert eine Zustandsänderung (z. B. aus OBS/HA); löst ggf. ein
+// Zustandsereignis aus.
+func (e *Engine) Changed() {
+	select {
+	case e.pushCh <- struct{}{}:
+	default:
+	}
+}
+
+// Run betreibt Polling (Vordergrundprozess, Mikrofon; 1 s) und Zustandsereignisse, bis ctx endet.
+func (e *Engine) Run(ctx context.Context) {
+	defer e.cancel()
+	t := time.NewTicker(PollInterval)
+	defer t.Stop()
+	e.poll(ctx)
+	e.notify(sender.KindReload) // nach App-Start: Widget soll das neue Modell holen
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			e.poll(ctx)
+		case <-e.pushCh:
+			e.pushState()
+		}
+	}
+}
+
+func (e *Engine) poll(ctx context.Context) {
+	var fg string
+	fgErr := e.call(ctx, 2*time.Second, func() (err error) { fg, err = e.plat.ForegroundProcess(); return })
+	var muted bool
+	micErr := e.call(ctx, 2*time.Second, func() (err error) { muted, err = e.plat.MicMuted(); return })
+
+	cfg := e.store.Current()
+	changed, profile := false, false
+	e.mu.Lock()
+	if micErr == nil {
+		changed = changed || !e.micSupported || e.mic != muted
+		e.mic, e.micSupported = muted, true
+	} else if e.micSupported {
+		e.micSupported = false
+		changed = true
+	}
+	if fgErr == nil && fg != e.lastFg {
+		e.lastFg = fg
+		auto := matchProfile(cfg, fg)
+		if auto != e.autoProfile {
+			e.autoProfile = auto
+			profile = true
+			if auto != "" {
+				e.log.Infof("Profil automatisch gewechselt: %s (%s)", auto, fg)
+			}
+		}
+	}
+	e.mu.Unlock()
+	if profile {
+		e.Reload()
+	} else if changed {
+		e.Changed()
+	}
+}
+
+func matchProfile(cfg *config.Config, fg string) string {
+	if fg == "" {
+		return ""
+	}
+	base := strings.ToLower(filepath.Base(strings.ReplaceAll(fg, `\`, "/")))
+	for _, p := range cfg.Profiles {
+		for _, m := range p.Match {
+			if m != "" && strings.ToLower(strings.TrimSpace(m)) == base {
+				return p.ID
+			}
+		}
+	}
+	return ""
+}
+
+// pushState meldet ein Zustandsereignis, wenn sich der Zustand geändert hat.
+func (e *Engine) pushState() {
+	_, sig := e.state()
+	e.mu.Lock()
+	if sig == e.lastStateSig {
+		e.mu.Unlock()
+		return
+	}
+	e.lastStateSig = sig
+	e.mu.Unlock()
+	e.notify(sender.KindState)
+}
+
+// call führt f mit Timeout aus (Plattformaufrufe kennen keinen Context).
+func (e *Engine) call(ctx context.Context, d time.Duration, f func() error) error {
+	ctx, cancel := context.WithTimeout(ctx, d)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				done <- fmt.Errorf("interner Fehler: %v", r)
+			}
+		}()
+		done <- f()
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// current liefert das aktuelle Profil und den Seitenindex (unter e.mu aufrufen).
+func (e *Engine) current(cfg *config.Config) (*config.Profile, int) {
+	p := cfg.Profile(e.autoProfile)
+	if p == nil {
+		p = cfg.Profile(e.manualProfile)
+	}
+	if p == nil {
+		p = cfg.Profile(cfg.ActiveProfile)
+	}
+	if p == nil {
+		p = &cfg.Profiles[0]
+	}
+	idx := e.pageIdx[p.ID]
+	if idx < 0 || idx >= len(p.Pages) {
+		idx = 0
+	}
+	return p, idx
+}
+
+func btnKey(pid, pgid, bid string) string { return pid + "/" + pgid + "/" + bid }
+
+// Cell liefert die Zellnummer (zeilenweise ab 1, Ankerzelle).
+func Cell(pg *config.Page, b *config.Button) int { return b.Row*pg.Cols + b.Col + 1 }
+
+func (e *Engine) setMsg(m string) {
+	e.msg, e.msgAt = m, e.now()
+	e.msgN++
+}
+
+// --- Gerät (Relais) ------------------------------------------------------------
+
+// HandleRelay führt einen Tastendruck vom Kumiki aus (PROTOCOL.md §2). Passt seq nicht
+// zum aktuellen Modell, wird nichts ausgeführt und „neu laden“ gesendet.
+func (e *Engine) HandleRelay(p relay.Press) { e.HandlePress(p) }
+
+// HandlePress führt einen Tastendruck aus (Relais oder local_post). Rückgabe: Kanal mit dem
+// Ergebnis der Aktion, oder nil wenn nichts ausgeführt wurde (veraltetes Modell, leere Zelle).
+func (e *Engine) HandlePress(p relay.Press) <-chan error {
+	if e.onRelayed != nil {
+		e.onRelayed()
+	}
+	cfg := e.store.Current()
+	e.mu.Lock()
+	if p.Seq != e.seq {
+		h, known := e.hist[p.Seq]
+		e.mu.Unlock()
+		e.notify(sender.KindReload)
+		// Das Widget zeigt noch ein älteres Modell (z. B. nach Speichern oder Profilwechsel).
+		// Gibt es die Taste von damals noch, wird sie trotzdem ausgeführt.
+		if known && p.Page >= 0 && p.Page < len(h.pages) {
+			if bid, ok := h.pages[p.Page].cells[p.Cell]; ok {
+				if prof := cfg.Profile(h.prof); prof != nil {
+					if pi := prof.PageIndex(h.pages[p.Page].id); pi >= 0 {
+						for _, b := range prof.Pages[pi].Buttons {
+							if b.ID == bid {
+								e.log.Infof("Tastendruck auf älterem Modell (seq %d): Taste %q ausgeführt, Kumiki lädt neu", p.Seq, bid)
+								return e.trigger(prof.ID, prof.Pages[pi].ID, b, []int{p.Page, p.Cell})
+							}
+						}
+					}
+				}
+			}
+		}
+		e.log.Infof("Tastendruck auf veraltetem Modell (seq %d) ignoriert – Taste gibt es nicht mehr, Kumiki lädt neu", p.Seq)
+		return nil
+	}
+	prof, _ := e.current(cfg)
+	if p.Page < 0 || p.Page >= len(prof.Pages) {
+		e.mu.Unlock()
+		e.notify(sender.KindReload)
+		return nil
+	}
+	e.pageIdx[prof.ID] = p.Page // Seite, die das Widget gerade zeigt
+	pg := &prof.Pages[p.Page]
+	var btn *config.Button
+	for i := range pg.Buttons {
+		if Cell(pg, &pg.Buttons[i]) == p.Cell {
+			btn = &pg.Buttons[i]
+			break
+		}
+	}
+	e.mu.Unlock()
+	if btn == nil {
+		return nil // leere Zelle
+	}
+	return e.trigger(prof.ID, pg.ID, *btn, []int{p.Page, p.Cell})
+}
+
+// --- UI ----------------------------------------------------------------------
+
+// PressButton führt eine Taste aus der UI aus (wartet bis zu 15 s auf das Ergebnis).
+func (e *Engine) PressButton(pid, pgid, bid string) (ok bool, msg string, err error) {
+	cfg := e.store.Current()
+	p := cfg.Profile(pid)
+	if p == nil {
+		return false, "", fmt.Errorf("Profil %q gibt es nicht", pid)
+	}
+	i := p.PageIndex(pgid)
+	if i < 0 {
+		return false, "", fmt.Errorf("Seite %q gibt es nicht", pgid)
+	}
+	pg := &p.Pages[i]
+	for _, b := range pg.Buttons {
+		if b.ID == bid {
+			b.Confirm = false // in der UI ist der Klick bereits bewusst
+			done := e.trigger(pid, pgid, b, []int{i, Cell(pg, &b)})
+			t := time.NewTimer(15 * time.Second)
+			defer t.Stop()
+			select {
+			case r := <-done:
+				if r != nil {
+					return false, shortMsg(r), nil
+				}
+				return true, "", nil
+			case <-t.C:
+				return true, "läuft noch", nil
+			}
+		}
+	}
+	return false, "", fmt.Errorf("Taste %q gibt es nicht", bid)
+}
+
+// SetPage setzt Profil und Seite (aus der UI). Ein automatisch gewähltes Profil wird
+// bis zum nächsten Wechsel des Vordergrundprozesses übersteuert.
+func (e *Engine) SetPage(pid, pgid string) error {
+	cfg := e.store.Current()
+	p := cfg.Profile(pid)
+	if p == nil {
+		return fmt.Errorf("Profil %q gibt es nicht", pid)
+	}
+	i := p.PageIndex(pgid)
+	if i < 0 {
+		return fmt.Errorf("Seite %q gibt es nicht", pgid)
+	}
+	e.mu.Lock()
+	cur, _ := e.current(cfg)
+	same := cur.ID == pid
+	e.manualProfile, e.autoProfile = pid, ""
+	e.pageIdx[pid] = i
+	e.jump, e.jumpAt = i, e.now()
+	e.jumpN++
+	e.mu.Unlock()
+	if same { // gleiches Profil: nur springen (Zustandsereignis + Modellfeld j/jn)
+		e.notify(sender.KindState)
+		e.Changed()
+		return nil
+	}
+	e.Reload()
+	return nil
+}
+
+// Status ist der Engine-Teil von /api/status.
+type Status struct {
+	ActiveProfile string
+	PageProfile   string
+	PageIndex     int
+	MicMuted      bool
+	MicSupported  bool
+}
+
+// Status liefert den aktuellen Zustand.
+func (e *Engine) Status() Status {
+	cfg := e.store.Current()
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	p, idx := e.current(cfg)
+	return Status{ActiveProfile: p.ID, PageProfile: p.ID, PageIndex: idx,
+		MicMuted: e.mic, MicSupported: e.micSupported}
+}
+
+// --- Ausführung --------------------------------------------------------------
+
+// trigger startet die Aktionen einer Taste. fb = [seite, zelle] für die Rückmeldung.
+// Der Kanal liefert genau einen Wert (nil = Erfolg bzw. nichts ausgeführt) und wird nie
+// blockierend beschrieben.
+func (e *Engine) trigger(pid, pgid string, b config.Button, fb []int) <-chan error {
+	done := make(chan error, 1)
+	key := btnKey(pid, pgid, b.ID)
+	now := e.now()
+
+	e.mu.Lock()
+	if b.Confirm {
+		if e.confirmKey != key || now.Sub(e.confirmAt) > ConfirmWindow {
+			e.confirmKey, e.confirmAt = key, now
+			e.setMsg("Nochmal tippen!")
+			e.mu.Unlock()
+			done <- nil
+			e.Changed()
+			return done
+		}
+	}
+	e.confirmKey = ""
+	actions := b.Tap
+	switch {
+	case b.Mode == "toggle":
+		if e.toggles[key] {
+			actions = b.TapAlt
+		}
+		e.toggles[key] = !e.toggles[key]
+	case b.Status == "toggle":
+		e.toggles[key] = !e.toggles[key]
+	}
+	e.mu.Unlock()
+
+	go func() {
+		ctx, cancel := context.WithTimeout(e.ctx, TotalRunBudget)
+		defer cancel()
+		err := e.runActions(ctx, pid, actions)
+		e.mu.Lock()
+		ok := 1
+		if err != nil {
+			ok = 0
+			e.setMsg(shortMsg(err))
+		}
+		e.fb, e.fbAt = []int{fb[0], fb[1], ok}, e.now()
+		e.fbN++
+		e.mu.Unlock()
+		done <- err
+		e.Changed()
+	}()
+	return done
+}
+
+func (e *Engine) runActions(ctx context.Context, pid string, actions []config.Action) error {
+	var first error
+	for i, a := range actions {
+		if a.Type == "delay" {
+			ms := a.MS
+			if ms > 10000 {
+				ms = 10000
+			}
+			t := time.NewTimer(time.Duration(ms) * time.Millisecond)
+			select {
+			case <-ctx.Done():
+				t.Stop()
+				return ctx.Err()
+			case <-t.C:
+			}
+			continue
+		}
+		actx, cancel := context.WithTimeout(ctx, ActionTimeout)
+		err := e.runAction(actx, pid, a)
+		cancel()
+		if err != nil {
+			e.log.Errorf("Aktion %d (%s) fehlgeschlagen: %v", i+1, a.Type, err)
+			if first == nil {
+				first = err
+			}
+		}
+	}
+	return first
+}
+
+// UnknownActionError: unbekannter Aktionstyp.
+type UnknownActionError struct{ Type string }
+
+func (u *UnknownActionError) Error() string { return fmt.Sprintf("unbekannter Aktionstyp %q", u.Type) }
+
+func (e *Engine) runAction(ctx context.Context, pid string, a config.Action) error {
+	plat := func(f func() error) error { return e.call(ctx, ActionTimeout, f) }
+	switch a.Type {
+	case "hotkey":
+		return plat(func() error { return e.plat.SendHotkey(a.Keys) })
+	case "text":
+		return plat(func() error { return e.plat.TypeText(a.Text) })
+	case "launch":
+		return plat(func() error { return e.plat.Launch(a.Path, a.Args) })
+	case "url":
+		return plat(func() error { return e.plat.OpenURL(a.URL) })
+	case "media":
+		return plat(func() error { return e.plat.MediaKey(a.Key) })
+	case "run":
+		return plat(func() error { return e.plat.RunCommand(a.Cmd, a.Hidden) })
+	case "mic.toggle", "mic.mute", "mic.unmute":
+		var target bool
+		err := plat(func() error {
+			switch a.Type {
+			case "mic.toggle":
+				m, err := e.plat.MicMuted()
+				if err != nil {
+					return err
+				}
+				target = !m
+			case "mic.mute":
+				target = true
+			}
+			return e.plat.SetMicMuted(target)
+		})
+		if err == nil {
+			e.mu.Lock()
+			e.mic, e.micSupported = target, true
+			e.mu.Unlock()
+		}
+		return err
+	case "obs.scene", "obs.stream", "obs.record", "obs.source":
+		if e.obs == nil {
+			return obs.ErrNotConnected
+		}
+		switch a.Type {
+		case "obs.scene":
+			return e.obs.SetScene(ctx, a.Scene)
+		case "obs.stream":
+			return e.obs.Stream(ctx, a.Do)
+		case "obs.record":
+			return e.obs.Record(ctx, a.Do)
+		default:
+			return e.obs.Source(ctx, a.Scene, a.Source, a.Do)
+		}
+	case "ha.service":
+		if e.ha == nil {
+			return ha.ErrDisabled
+		}
+		return e.ha.CallService(ctx, a.Domain, a.Service, a.Entity, a.Data)
+	case "http":
+		return e.doHTTP(ctx, a)
+	case "page":
+		return e.gotoPage(pid, a.To)
+	case "profile":
+		return e.setProfile(a.To)
+	default:
+		return &UnknownActionError{Type: a.Type}
+	}
+}
+
+func (e *Engine) doHTTP(ctx context.Context, a config.Action) error {
+	m := strings.ToUpper(a.Method)
+	if m == "" {
+		m = http.MethodGet
+		if a.Body != "" {
+			m = http.MethodPost
+		}
+	}
+	var body io.Reader
+	if a.Body != "" {
+		body = strings.NewReader(a.Body)
+	}
+	req, err := http.NewRequestWithContext(ctx, m, a.URL, body)
+	if err != nil {
+		return err
+	}
+	for k, v := range a.Headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := e.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode >= 400 {
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+func (e *Engine) gotoPage(pid, to string) error {
+	cfg := e.store.Current()
+	p := cfg.Profile(pid)
+	if p == nil {
+		return fmt.Errorf("Profil %q gibt es nicht", pid)
+	}
+	n := len(p.Pages)
+	e.mu.Lock()
+	cur := e.pageIdx[pid]
+	if cur < 0 || cur >= n {
+		cur = 0
+	}
+	switch to {
+	case "next":
+		cur = (cur + 1) % n
+	case "prev":
+		cur = (cur - 1 + n) % n
+	case "home":
+		cur = 0
+	default:
+		i := p.PageIndex(to)
+		if i < 0 {
+			e.mu.Unlock()
+			return fmt.Errorf("Seite %q gibt es nicht", to)
+		}
+		cur = i
+	}
+	e.pageIdx[pid] = cur
+	// Seitenwechsel per Taste: kein neues Modell nötig – das Zustandsereignis bzw. die
+	// Antwort auf den Tastendruck trägt die Zielseite (j) mit Zähler (jn).
+	e.jump, e.jumpAt = cur, e.now()
+	e.jumpN++
+	e.mu.Unlock()
+	e.notify(sender.KindState)
+	return nil
+}
+
+func (e *Engine) setProfile(id string) error {
+	if e.store.Current().Profile(id) == nil {
+		return fmt.Errorf("Profil %q gibt es nicht", id)
+	}
+	e.mu.Lock()
+	e.manualProfile, e.autoProfile = id, ""
+	e.mu.Unlock()
+	e.Reload()
+	return nil
+}
+
+// shortMsg macht aus einem Fehler eine Rückmeldung ≤ 24 Zeichen für das Gerät.
+func shortMsg(err error) string {
+	var ua *UnknownActionError
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, obs.ErrNotConnected):
+		return "OBS nicht erreichbar"
+	case errors.Is(err, ha.ErrDisabled):
+		return "HA nicht aktiviert"
+	case errors.Is(err, ha.ErrUnreachable):
+		return "HA nicht erreichbar"
+	case errors.Is(err, platform.ErrUnsupported):
+		return "Nicht unterstützt"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "Zeitüberschreitung"
+	case errors.As(err, &ua):
+		return "Unbekannte Aktion"
+	case strings.HasPrefix(err.Error(), "OBS"):
+		return "OBS-Fehler"
+	case strings.HasPrefix(err.Error(), "Home Assistant"):
+		return "HA-Fehler"
+	}
+	return "Aktion fehlgeschlagen"
+}
+
+// modelSig fasst die Teile der Konfiguration zusammen, die das Gerätemodell bestimmen.
+func modelSig(cfg *config.Config) string {
+	b, _ := json.Marshal(struct {
+		P  []config.Profile
+		A  string
+		T  config.Theme
+		CS bool
+		HK bool
+	}{cfg.Profiles, cfg.ActiveProfile, cfg.Theme, cfg.General.ClickSound, cfg.General.Portrait})
+	return string(b)
+}

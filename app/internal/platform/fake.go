@@ -1,0 +1,153 @@
+// Copyright 2026 Yannik Blees / Extruma. MIT License.
+
+package platform
+
+import (
+	"fmt"
+	"sync"
+)
+
+// Fake ist eine Test-Implementierung von Platform. Sie führt nichts aus, sondern
+// protokolliert alle Aufrufe (Calls). Felder vor Nebenläufigkeit nur über die
+// Methoden ändern. Err != nil lässt alle Aktions-Methoden mit diesem Fehler scheitern.
+type Fake struct {
+	mu         sync.Mutex
+	calls      []string
+	muted      bool
+	foreground string
+	autostart  bool
+	err        error
+	quit       chan struct{}
+	quitOnce   sync.Once
+}
+
+var _ Platform = (*Fake)(nil)
+
+func (f *Fake) rec(format string, a ...any) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, fmt.Sprintf(format, a...))
+	return f.err
+}
+
+// Calls liefert eine Kopie der protokollierten Aufrufe.
+func (f *Fake) Calls() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.calls...)
+}
+
+// ResetCalls leert das Protokoll.
+func (f *Fake) ResetCalls() {
+	f.mu.Lock()
+	f.calls = nil
+	f.mu.Unlock()
+}
+
+// SetForeground setzt den simulierten Vordergrundprozess.
+func (f *Fake) SetForeground(name string) {
+	f.mu.Lock()
+	f.foreground = name
+	f.mu.Unlock()
+}
+
+// SetErr lässt künftige Aktionen mit err scheitern (nil = Erfolg).
+func (f *Fake) SetErr(err error) {
+	f.mu.Lock()
+	f.err = err
+	f.mu.Unlock()
+}
+
+// Name liefert "fake".
+func (f *Fake) Name() string { return "fake" }
+
+// SendHotkey protokolliert.
+func (f *Fake) SendHotkey(combo string) error { return f.rec("SendHotkey %s", combo) }
+
+// TypeText protokolliert.
+func (f *Fake) TypeText(text string) error { return f.rec("TypeText %s", text) }
+
+// MediaKey protokolliert.
+func (f *Fake) MediaKey(key string) error { return f.rec("MediaKey %s", key) }
+
+// Launch protokolliert.
+func (f *Fake) Launch(path, args string) error { return f.rec("Launch %s %s", path, args) }
+
+// OpenURL protokolliert.
+func (f *Fake) OpenURL(url string) error { return f.rec("OpenURL %s", url) }
+
+// RunCommand protokolliert.
+func (f *Fake) RunCommand(cmd string, hidden bool) error {
+	return f.rec("RunCommand %s hidden=%v", cmd, hidden)
+}
+
+// MicMuted liefert den simulierten Zustand.
+func (f *Fake) MicMuted() (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.muted, nil
+}
+
+// SetMicMuted setzt den simulierten Zustand.
+func (f *Fake) SetMicMuted(muted bool) error {
+	if err := f.rec("SetMicMuted %v", muted); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	f.muted = muted
+	f.mu.Unlock()
+	return nil
+}
+
+// ForegroundProcess liefert den simulierten Prozess.
+func (f *Fake) ForegroundProcess() (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.foreground, nil
+}
+
+// Autostart liefert den simulierten Zustand.
+func (f *Fake) Autostart() (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.autostart, nil
+}
+
+// SetAutostart setzt den simulierten Zustand.
+func (f *Fake) SetAutostart(enabled bool, exePath string) error {
+	_ = f.rec("SetAutostart %v", enabled)
+	f.mu.Lock()
+	f.autostart = enabled
+	f.mu.Unlock()
+	return nil
+}
+
+// Fonts liefert eine feste Liste.
+func (f *Fake) Fonts() ([]string, error) { return []string{"Arial", "Segoe UI"}, nil }
+
+// Notify protokolliert.
+func (f *Fake) Notify(title, message string) { _ = f.rec("Notify %s: %s", title, message) }
+
+// SingleInstance liefert immer true.
+func (f *Fake) SingleInstance(name string) (bool, error) { return true, nil }
+
+func (f *Fake) quitCh() chan struct{} {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.quit == nil {
+		f.quit = make(chan struct{})
+	}
+	return f.quit
+}
+
+// RunTray blockiert bis Quit.
+func (f *Fake) RunTray(cb TrayCallbacks) error {
+	<-f.quitCh()
+	return nil
+}
+
+// Quit beendet RunTray.
+func (f *Fake) Quit() {
+	ch := f.quitCh()
+	f.quitOnce.Do(func() { close(ch) })
+}

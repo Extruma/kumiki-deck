@@ -1,0 +1,28 @@
+// Copyright 2026 Yannik Blees / Extruma. MIT License.
+
+package platform
+
+import "strings"
+
+// App ist ein startbarer Eintrag aus dem Startmenü (auch Microsoft-Store-Apps).
+type App struct {
+	Name string `json:"name"`
+	ID   string `json:"id"`   // AppUserModelID oder Programmpfad
+	Path string `json:"path"` // Wert für die Aktion „Programm starten“
+}
+
+// AppLister ist optional: Plattformen, die installierte Apps auflisten können.
+type AppLister interface {
+	Apps() ([]App, error)
+}
+
+// AppPath macht aus einer Startmenü-ID einen Pfad, den ShellExecute starten kann.
+// Store-Apps (z. B. „SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify“) laufen über
+// shell:AppsFolder\<ID>; echte Pfade bleiben unverändert.
+func AppPath(id string) string {
+	id = strings.TrimSpace(id)
+	if id == "" || strings.HasPrefix(strings.ToLower(id), "shell:") || strings.Contains(id, `:\`) {
+		return id
+	}
+	return `shell:AppsFolder\` + id
+}

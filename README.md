@@ -1,0 +1,71 @@
+# Kumiki Deck
+
+Macht den [Kumiki](https://kumiki.xyz) zum Touch-Stream-Deck. Der Kumiki zeigt ein frei gestaltbares
+Tastenraster, eine kleine Windows-App führt die Aktionen aus: Hotkeys, Programme und Store-Apps,
+Medientasten, Mikro stumm, OBS (Szenen, Quellen, Stream, Aufnahme), Home Assistant, Webhooks,
+Textbausteine, Seitenwechsel und Mehrfach-Aktionen.
+
+Alles läuft **lokal im Heimnetz** – ohne Cloud und ohne Konto. Tastendrücke gehen per
+`kumiki.local_post` (Kumiki-Firmware ab 0.24) verschlüsselt direkt an den PC.
+
+Kumiki ist ein Projekt von Kevin Chromik. Dieses Repository enthält keinen Kumiki-Code und keine
+Kumiki-Modelle, sondern nur ein Widget für die offizielle Widget-Schnittstelle, die PC-App und eine
+Halterung von Extruma.
+
+| Ordner | Inhalt |
+| --- | --- |
+| `app/` | PC-App `kumikideck` (Go, nur Standardbibliothek, eine EXE ohne Installation) |
+| `widget/` | Kumiki-Widget `extruma.deck` (Lua), Packer und Test-Harness |
+| `hardware/halterung/` | Tischhalterung „Bügel“ (OpenSCAD, parametrisch) |
+| `docs/` | Installation, Sicherheit, Protokoll, Konfiguration, UI-API |
+
+## Funktionen
+
+- Bis zu 5 × 3 Tasten pro Seite, beliebig viele Seiten und Profile, Wischen zum Blättern
+- Hochkant (ohne Halterung, Standard) oder quer (mit Halterung) – Umschalten tauscht Zeilen und Spalten
+- Tasten mit Farbe, 16 × 16-Symbol, Label, eigenem „An“-Zustand (z. B. Mikro stumm = rot)
+- Profile wechseln automatisch je nach aktivem Programm
+- OBS-Szenen und -Quellen per Dropdown, Home-Assistant-Entitäten per Auswahl
+- Store-Apps (z. B. Spotify) über „App auswählen …“
+- Einrichtungsassistent: IP eingeben, fertig (Widget, Sender, Freigaben, Test)
+- Optionaler Passwortschutz der Einstellungsseite, Update-Prüfung, Tray-Symbol, Autostart
+
+## Installation
+
+Kurzfassung (ausführlich: [docs/INSTALLATION.md](docs/INSTALLATION.md)):
+
+1. Kumiki auf Firmware **0.24.1 oder neuer** bringen.
+2. `kumikideck.exe` starten. Das Tray-Symbol erscheint, die Einstellungen öffnen sich im Browser.
+3. **Einstellungen → Kumiki koppeln → Automatisch**: IP-Adresse des Kumiki eintragen (und das
+   Passwort der Geräteseite, falls gesetzt) → **Einrichten**.
+4. Tasten gestalten, **Speichern** – der Kumiki zeigt die neuen Seiten nach wenigen Sekunden.
+
+## Sicherheit
+
+Was geschützt ist und was nicht, steht in [SECURITY.md](SECURITY.md). Kurz:
+
+- Tastendrücke und Tastenseiten: HTTPS mit Zertifikats-Pinning (Fingerabdruck) und Bearer-Token.
+- Einstellungsseite: nur `127.0.0.1`, Sitzungsschlüssel aus dem Tray, Schutz gegen fremde Webseiten,
+  optional Passwort.
+- Die Geräteseite des Kumiki selbst nutzt HTTP – die Einrichtung deshalb nur im eigenen WLAN.
+
+## Bauen
+
+```sh
+cd app
+go test ./...
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o kumikideck.exe ./cmd/kumikideck
+cd ../widget && sh pack.sh   # testet main.lua (texlua), verkleinert und erzeugt dist/extruma-deck.zip
+cp dist/extruma-deck.zip ../app/internal/widgetup/   # die App bringt das Widget mit
+```
+
+Voraussetzungen: Go 1.24, für das Widget `texlua` (Tests) und Python 3. Das App-Symbol und die
+Versionsinfo stecken in `app/cmd/kumikideck/rsrc_windows_amd64.syso` (Quelle: `app/assets/icon/`).
+
+## Stand
+
+- Getestet: Go-Kern (Unit-, Ende-zu-Ende- und Race-Tests), Widget im Lua-Testaufbau mit
+  nachgebildeter Kumiki-API, Oberfläche im Browser, Einrichtung am echten Kumiki (Firmware 0.24.1).
+- Noch offen: macOS/Linux-Version der App, signierte EXE (ohne Signatur warnt SmartScreen).
+
+Lizenz: MIT (siehe `LICENSE`). © 2026 Yannik Blees / Extruma.

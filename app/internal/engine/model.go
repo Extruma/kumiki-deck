@@ -1,0 +1,379 @@
+// Copyright 2026 Yannik Blees / Extruma. MIT License.
+
+package engine
+
+import (
+	"encoding/json"
+	"errors"
+	"strconv"
+	"strings"
+
+	"github.com/extruma/kumiki-deck/internal/config"
+	"github.com/extruma/kumiki-deck/internal/sender"
+	"github.com/extruma/kumiki-deck/internal/sprite"
+)
+
+// MaxModelBytes ist die Obergrenze des Modells (PROTOCOL.md §3: ≤ 30 KiB).
+const MaxModelBytes = 30 << 10
+
+// Model ist das Modell v2 laut PROTOCOL.md §3 (Feldreihenfolge wie dort).
+type Model struct {
+	V     int                      `json:"v"`
+	Seq   int64                    `json:"seq"`
+	Ac    string                   `json:"ac"`
+	Snd   int                      `json:"snd"`
+	Pg    int                      `json:"pg"`
+	Pn    string                   `json:"pn"`           // Profilname (Statuszeile)
+	Hk    int                      `json:"hk,omitempty"` // 1 = hochkant (320×480), sonst quer
+	J     int                      `json:"j"`            // Zielseite des letzten Seitensprungs
+	JN    int                      `json:"jn"`           // Zähler der Seitensprünge (Widget springt bei Änderung)
+	St    ModelStatus              `json:"st"`
+	Pages []ModelPage              `json:"pages"`
+	Icons map[string]sprite.Sprite `json:"icons"`
+}
+
+// ModelStatus: Mikro stumm, live, Aufnahme (je 0/1).
+type ModelStatus struct {
+	M int `json:"m"`
+	L int `json:"l"`
+	R int `json:"r"`
+}
+
+// ModelPage ist eine Seite. Budget nur in /api/model (UI).
+type ModelPage struct {
+	N      string         `json:"n"`
+	R      int            `json:"r"`
+	C      int            `json:"c"`
+	B      []ModelBtn     `json:"b"`
+	Budget *config.Budget `json:"budget,omitempty"`
+}
+
+// ModelBtn ist eine Taste. ol/oi/obg/ofg = Darstellung „an“ ("" = erbt).
+type ModelBtn struct {
+	N   int    `json:"n"`
+	X   int    `json:"x"`
+	Y   int    `json:"y"`
+	W   int    `json:"w"`
+	H   int    `json:"h"`
+	L   string `json:"l"`
+	I   string `json:"i"`
+	Bg  string `json:"bg"`
+	Fg  string `json:"fg"`
+	On  int    `json:"on"`
+	Ol  string `json:"ol"`
+	Oi  string `json:"oi"`
+	Obg string `json:"obg"`
+	Ofg string `json:"ofg"`
+}
+
+// Truncate kürzt s runen-sicher auf max Zeichen.
+func Truncate(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max])
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func color(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return strings.ToUpper(s)
+}
+
+func pick(over, base string) string {
+	if over != "" {
+		return over
+	}
+	return base
+}
+
+// Model liefert das Modell für das Gerät als JSON (≤ 30 KiB).
+func (e *Engine) Model() []byte { return e.modelJSON(false) }
+
+// ModelUI liefert das Modell für die UI (zusätzlich budget je Seite).
+func (e *Engine) ModelUI() []byte { return e.modelJSON(true) }
+
+// BuildModel liefert das Modell als Struktur (ohne Größenprüfung).
+func (e *Engine) BuildModel(withBudget bool) Model { return e.build(withBudget) }
+
+func (e *Engine) modelJSON(withBudget bool) []byte {
+	m := e.build(withBudget)
+	b, err := json.Marshal(m)
+	if err != nil { // kann bei diesen Typen nicht passieren
+		return []byte(`{"v":2,"pages":[],"icons":{}}`)
+	}
+	if len(b) <= MaxModelBytes {
+		return b
+	}
+	// Zu groß: erst eigene Bilder, dann alle Symbole weglassen.
+	for _, all := range []bool{false, true} {
+		stripIcons(&m, all)
+		b, _ = json.Marshal(m)
+		if len(b) <= MaxModelBytes {
+			break
+		}
+	}
+	e.warnOnce("size", "Modell ist größer als 30 KiB – Symbole werden auf dem Kumiki weggelassen (weniger Seiten oder eigene Bilder verwenden)")
+	return b
+}
+
+func stripIcons(m *Model, all bool) {
+	drop := func(k string) bool { return k != "" && (all || strings.HasPrefix(k, "a:")) }
+	for i := range m.Pages {
+		for j := range m.Pages[i].B {
+			b := &m.Pages[i].B[j]
+			if drop(b.I) {
+				b.I = ""
+			}
+			if drop(b.Oi) {
+				b.Oi = ""
+			}
+		}
+	}
+	for k := range m.Icons {
+		if drop(k) {
+			delete(m.Icons, k)
+		}
+	}
+}
+
+func (e *Engine) warnOnce(key, msg string) {
+	e.mu.Lock()
+	seen := e.warned[key]
+	e.warned[key] = true
+	e.mu.Unlock()
+	if !seen {
+		e.log.Errorf("%s", msg)
+	}
+}
+
+// snapshot sind die externen Zustände (außerhalb von e.mu gelesen).
+type snapshot struct {
+	streaming, recording, obsOK bool
+	scene                       string
+}
+
+func (e *Engine) snap() snapshot {
+	var s snapshot
+	if e.obs != nil {
+		st := e.obs.State()
+		s.streaming, s.recording, s.scene, s.obsOK = st.Streaming, st.Recording, st.Scene, st.Connected
+	}
+	return s
+}
+
+// isOn berechnet den Zustand „an“ einer Taste (unter e.mu aufrufen).
+func (e *Engine) isOn(s snapshot, key string, b *config.Button) bool {
+	switch {
+	case b.Status == "mic.muted":
+		return e.micSupported && e.mic
+	case b.Status == "obs.streaming":
+		return s.streaming
+	case b.Status == "obs.recording":
+		return s.recording
+	case strings.HasPrefix(b.Status, "obs.scene:"):
+		return s.obsOK && s.scene == strings.TrimPrefix(b.Status, "obs.scene:")
+	case strings.HasPrefix(b.Status, "ha.on:"):
+		if e.ha != nil {
+			on, _ := e.ha.OnState(strings.TrimPrefix(b.Status, "ha.on:"))
+			return on
+		}
+	case b.Status == "toggle", b.Status == "" && b.Mode == "toggle":
+		return e.toggles[key]
+	}
+	return false
+}
+
+// iconKey ermittelt den Symbol-Schlüssel für Bild/Glyphe in Farbe fg und legt das Sprite
+// in icons ab. Eigene Bilder haben Vorrang; SVG/fehlende Bilder fallen auf die Glyphe zurück.
+func (e *Engine) iconKey(icon, image, fg string, icons map[string]sprite.Sprite) string {
+	if image != "" && e.sprites != nil && sprite.AssetID.MatchString(image) {
+		key := "a:" + image
+		if _, ok := icons[key]; ok {
+			return key
+		}
+		s, err := e.sprites.Asset(image)
+		if err == nil {
+			icons[key] = s
+			return key
+		}
+		if errors.Is(err, sprite.ErrSVG) {
+			e.warnOnce("svg:"+image, "Bild "+image+": "+err.Error())
+		} else {
+			e.warnOnce("img:"+image, "Bild "+image+" für den Kumiki nicht nutzbar: "+err.Error())
+		}
+	}
+	if icon == "" {
+		return ""
+	}
+	key := icon
+	if fg != "FFFFFF" {
+		key = icon + "." + fg
+	}
+	if _, ok := icons[key]; ok {
+		return key
+	}
+	s, ok := sprite.Glyph(icon, fg)
+	if !ok {
+		return ""
+	}
+	icons[key] = s
+	return key
+}
+
+func (e *Engine) build(withBudget bool) Model {
+	cfg := e.store.Current()
+	s := e.snap()
+
+	e.mu.Lock()
+	p, idx := e.current(cfg)
+	m := Model{
+		V: 2, Seq: e.seq, Ac: color(cfg.Theme.Accent, "F57A1F"), Snd: b2i(cfg.General.ClickSound), Pg: idx, Pn: Truncate(p.Name, 16), Hk: b2i(cfg.General.Portrait), J: e.jump, JN: e.jumpN,
+		St:    ModelStatus{M: b2i(e.micSupported && e.mic), L: b2i(s.streaming), R: b2i(s.recording)},
+		Pages: make([]ModelPage, 0, len(p.Pages)),
+		Icons: map[string]sprite.Sprite{},
+	}
+	if !withBudget { // Gerätemodell: Zuordnung Zelle → Taste merken
+		h := histModel{prof: p.ID}
+		for pi := range p.Pages {
+			pg := &p.Pages[pi]
+			hp := histPage{id: pg.ID, cells: map[int]string{}}
+			for bi := range pg.Buttons {
+				hp.cells[Cell(pg, &pg.Buttons[bi])] = pg.Buttons[bi].ID
+			}
+			h.pages = append(h.pages, hp)
+		}
+		if e.hist == nil {
+			e.hist = map[int64]histModel{}
+		}
+		e.hist[e.seq] = h
+		for len(e.hist) > 8 { // nur die jüngsten behalten
+			var min int64 = -1
+			for k := range e.hist {
+				if min < 0 || k < min {
+					min = k
+				}
+			}
+			delete(e.hist, min)
+		}
+	}
+	ons := map[string]bool{}
+	for pi := range p.Pages {
+		pg := &p.Pages[pi]
+		for bi := range pg.Buttons {
+			k := btnKey(p.ID, pg.ID, pg.Buttons[bi].ID)
+			ons[k] = e.isOn(s, k, &pg.Buttons[bi])
+		}
+	}
+	e.mu.Unlock()
+
+	defFG := color(cfg.Theme.FG, "FFFFFF")
+	for pi := range p.Pages {
+		pg := &p.Pages[pi]
+		mp := ModelPage{N: Truncate(pg.Name, 16), R: pg.Rows, C: pg.Cols, B: make([]ModelBtn, 0, len(pg.Buttons))}
+		if withBudget {
+			bud := config.PageBudget(pg)
+			mp.Budget = &bud
+		}
+		for bi := range pg.Buttons {
+			b := &pg.Buttons[bi]
+			fg := color(b.Style.FG, defFG)
+			mb := ModelBtn{
+				N: Cell(pg, b), X: b.Col, Y: b.Row, W: b.ColSpan, H: b.RowSpan,
+				Bg: color(b.Style.BG, "3A3A44"), Fg: fg,
+				On: b2i(ons[btnKey(p.ID, pg.ID, b.ID)]),
+			}
+			if b.Style.ShowLabel {
+				mb.L = Truncate(b.Style.Label, 12)
+				mb.Ol = Truncate(b.On.Label, 12)
+			}
+			mb.I = e.iconKey(b.Style.Icon, b.Style.Image, fg, m.Icons)
+			if b.On.BG != "" {
+				mb.Obg = strings.ToUpper(b.On.BG)
+			}
+			if b.On.FG != "" {
+				mb.Ofg = strings.ToUpper(b.On.FG)
+			}
+			// Symbol „an“: eigenes oder geerbtes Symbol in der Farbe „an“; nur wenn es sich
+			// vom normalen Symbol unterscheidet (sonst erbt das Widget).
+			onIcon, onImage := b.On.Icon, b.On.Image
+			if onIcon == "" && onImage == "" {
+				onIcon, onImage = b.Style.Icon, b.Style.Image
+			}
+			if k := e.iconKey(onIcon, onImage, pick(mb.Ofg, fg), m.Icons); k != mb.I {
+				mb.Oi = k
+			}
+			mp.B = append(mp.B, mb)
+		}
+		m.Pages = append(m.Pages, mp)
+	}
+	return m
+}
+
+// SenderValue liefert den Wert eines Ereignisses für den lokalen Sender (sender.Source).
+func (e *Engine) SenderValue(kind string) string {
+	if kind == sender.KindReload {
+		return sender.EncodeReload(e.Seq())
+	}
+	v, _ := e.state()
+	return v
+}
+
+// state liefert das Zustandsereignis und eine Signatur für die Änderungserkennung.
+func (e *Engine) state() (string, string) {
+	cfg := e.store.Current()
+	s := e.snap()
+	now := e.now()
+
+	e.mu.Lock()
+	p, idx := e.current(cfg)
+	st := sender.State{Seq: e.seq, Mic: e.micSupported && e.mic, Live: s.streaming, Rec: s.recording,
+		On: map[int]string{}, CurPage: idx}
+	for pi := range p.Pages {
+		pg := &p.Pages[pi]
+		bits := []byte(strings.Repeat("0", pg.Rows*pg.Cols))
+		for bi := range pg.Buttons {
+			b := &pg.Buttons[bi]
+			if n := Cell(pg, b) - 1; n >= 0 && n < len(bits) && e.isOn(s, btnKey(p.ID, pg.ID, b.ID), b) {
+				bits[n] = '1'
+			}
+		}
+		st.On[pi] = string(bits)
+	}
+	fbN, msgN := 0, 0
+	if e.fb != nil && now.Sub(e.fbAt) <= FeedbackWindow {
+		st.Feedback = append([]int(nil), e.fb...)
+		fbN = e.fbN
+	}
+	if e.msg != "" && now.Sub(e.msgAt) <= MsgDuration {
+		st.Msg = e.msg
+		msgN = e.msgN
+	}
+	if e.jumpN > 0 && now.Sub(e.jumpAt) <= FeedbackWindow {
+		j := e.jump
+		st.Jump, st.JumpN = &j, e.jumpN
+	}
+	e.mu.Unlock()
+	v := sender.EncodeState(st)
+	return v, v + "#" + strconv.Itoa(fbN) + "#" + strconv.Itoa(msgN)
+}
+
+// histModel merkt sich, welche Taste in einem ausgelieferten Modell wo lag.
+type histModel struct {
+	prof  string
+	pages []histPage
+}
+
+type histPage struct {
+	id    string
+	cells map[int]string // Zelle → Tasten-ID
+}

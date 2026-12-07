@@ -1,0 +1,85 @@
+# Konfiguration (config.json)
+
+Speicherort: Windows `%APPDATA%\KumikiDeck\config.json`, sonst `os.UserConfigDir()/KumikiDeck/`.
+Daneben: `assets/` (hochgeladene Bilder), `cert.pem`/`key.pem`, `kumikideck.log`.
+Schreiben atomar (temp + rename), vorher Backup `config.json.bak`.
+
+```json
+{
+  "version": 1,
+  "device":  { "port": 8765, "token": "…32 Zeichen…" },
+  "ui":      { "port": 8766, "openOnStart": true },
+  "general": { "autostart": false, "clickSound": true },
+  "theme":   { "bg": "1E1E24", "fg": "FFFFFF", "radius": 12, "font": "Segoe UI", "accent": "F57A1F" },
+  "integrations": {
+    "obs": { "enabled": false, "url": "ws://127.0.0.1:4455", "password": "" },
+    "homeassistant": { "enabled": false, "url": "http://homeassistant.local:8123", "token": "" }
+  },
+  "relay":  { "enabled": true, "server": "https://ntfy.sh", "topic": "kd-…26 Zeichen…", "token": "" },
+  "sender": { "sender": "", "topic": "", "secret": "", "device": "" },
+  "activeProfile": "standard",
+  "profiles": [
+    { "id": "standard", "name": "Standard", "match": [],
+      "pages": [
+        { "id": "p1", "name": "Streaming", "rows": 2, "cols": 4,
+          "buttons": [
+            { "id": "b1", "row": 0, "col": 0, "rowSpan": 1, "colSpan": 1,
+              "style": { "label": "Mikro", "icon": "mic", "bg": "30A46C", "fg": "FFFFFF",
+                         "image": "", "shape": "rounded", "radius": 12, "font": "", "fontSize": 14,
+                         "bold": false, "border": "", "showLabel": true },
+              "on":    { "label": "Stumm", "icon": "mic-off", "bg": "E5484D", "fg": "FFFFFF", "image": "" },
+              "status": "mic.muted",
+              "mode": "normal",
+              "tap":    [ { "type": "mic.toggle" } ],
+              "tapAlt": [] }
+          ] }
+      ] }
+  ]
+}
+```
+
+## Felder
+
+- `profiles[].match`: Liste von Prozessnamen (z. B. `["obs64.exe"]`); ist eines im
+  Vordergrund, wird das Profil automatisch aktiv (Windows). Leer = nur manuell.
+- `pages[].rows` 1–3, `cols` 1–5. Tasten dürfen sich nicht überlappen und nicht über das
+  Raster hinausragen (Validierung im Kern, Fehlermeldung auf Deutsch).
+- `style.shape`: `rounded` | `square` | `circle` | `pill`. `image`: Asset-ID (nur Vorschau in
+  Phase 1). `font`: Schriftname (installierte PC-Schrift, nur Vorschau in Phase 1).
+- `on`: überschreibt Felder von `style`, wenn der Zustand aktiv ist (leere Felder = erben).
+- `status`: Statusquelle, leer = keine. Werte:
+  `mic.muted`, `obs.streaming`, `obs.recording`, `obs.scene:<Szenenname>`,
+  `ha.on:<entity_id>` (an, wenn Zustand `on`/`open`/`playing`/`home`), `toggle` (interner Umschalter).
+- `mode`: `normal` | `toggle` (abwechselnd `tap` und `tapAlt`; Zustand `on` = zuletzt `tap` ausgeführt).
+  `confirm` (bool, optional): kritische Aktion, zweiter Tipp binnen 2 s nötig.
+
+## Aktionen (`tap` / `tapAlt` sind Listen = Multi-Aktion, nacheinander)
+
+| `type` | Felder | Wirkung |
+| --- | --- | --- |
+| `hotkey` | `keys` z. B. `"ctrl+shift+m"`, `"f13"`, `"win+d"` | Tastenkombination |
+| `text` | `text` | Text eintippen (Unicode) |
+| `launch` | `path`, `args` | Programm/Datei starten |
+| `url` | `url` | im Standardbrowser öffnen |
+| `media` | `key`: `playpause` `next` `prev` `stop` `volup` `voldown` `mute` | Medientaste |
+| `mic.toggle` / `mic.mute` / `mic.unmute` | – | Standard-Mikrofon (Windows) |
+| `obs.scene` | `scene` | Szene wechseln |
+| `obs.stream` / `obs.record` | `do`: `toggle` `start` `stop` | Stream/Aufnahme |
+| `obs.source` | `scene`, `source`, `do`: `toggle` `show` `hide` | Quelle ein/aus |
+| `ha.service` | `domain`, `service`, `entity`, `data` (Objekt, optional) | Home-Assistant-Dienst |
+| `http` | `method`, `url`, `body`, `headers` (Objekt) | Webhook/HTTP-Anfrage (Timeout 5 s) |
+| `run` | `cmd`, `hidden` (bool) | Befehl über die Shell (`cmd /C` bzw. `sh -c`) |
+| `page` | `to`: `next` `prev` `home` oder Seiten-ID | Seite wechseln |
+| `profile` | `to`: Profil-ID | Profil wechseln |
+| `delay` | `ms` (≤ 10000) | Pause in einer Multi-Aktion |
+
+Unbekannte `type` → Fehler in Log/UI, Rest der Liste läuft weiter.
+
+## Version 0.2
+
+- `relay`: Relais für Tastendrücke (PROTOCOL.md §2). `topic` wird beim ersten Start zufällig erzeugt.
+  `token` ist geheim (maskiert).
+- `sender`: importierte Senderdatei des Kumiki (PROTOCOL.md §4); `secret` ist geheim (maskiert).
+- `general.clickSound` und `theme.accent` landen im Modell (`snd`, `ac`).
+- Validierung prüft das Seitenbudget (PROTOCOL.md §3) und meldet bei Überschreitung eine Warnung
+  (kein Fehler) mit Pfad der Seite.

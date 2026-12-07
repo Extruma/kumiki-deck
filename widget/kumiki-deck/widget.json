@@ -1,0 +1,22 @@
+{
+  "schema": 2,
+  "id": "extruma.deck",
+  "name": "Kumiki Deck",
+  "version": "0.3.4",
+  "minFirmware": "0.24.0",
+  "theme": "dark",
+  "subtitle": "Touch-Deck fuer den PC",
+  "entry": "main.lua",
+  "display": {"source": "script"},
+  "events": ["external.message"],
+  "settings": [
+    {"key": "sound", "label": "Klickton", "type": "boolean", "default": true}
+  ],
+  "permissions": {
+    "speaker": true,
+    "local": [
+      {"key": "model", "label": "Tastenseiten vom PC", "path": "/api/deck/model", "interval": 5},
+      {"key": "press", "label": "Tastendrücke an den PC", "method": "POST", "path": "/api/deck/press", "max_body": 256, "rate": 5}
+    ]
+  }
+}

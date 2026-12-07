@@ -1,0 +1,25 @@
+1 ICON "kumikideck.ico"
+1 VERSIONINFO
+FILEVERSION 0,3,3,0
+PRODUCTVERSION 0,3,3,0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040704B0"
+    BEGIN
+      VALUE "CompanyName", "Extruma"
+      VALUE "FileDescription", "Kumiki Deck"
+      VALUE "FileVersion", "0.3.3"
+      VALUE "ProductName", "Kumiki Deck"
+      VALUE "ProductVersion", "0.3.3"
+      VALUE "LegalCopyright", "MIT, (c) 2026 Yannik Blees / Extruma"
+      VALUE "OriginalFilename", "kumikideck.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0407, 1200
+  END
+END
