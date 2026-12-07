@@ -64,7 +64,7 @@ Ein Klick öffnet **Einstellungen → Updates**:
 
 ## 5. Ausrichtung
 
-Hochkant ist Standard. Für die Halterung oben in der Vorschau auf **Quer** umschalten – alle Seiten
+Hochkant ist Standard. Für einen quer liegenden Kumiki (z. B. in einer Halterung) oben in der Vorschau auf **Quer** umschalten – alle Seiten
 tauschen dabei Zeilen und Spalten. Danach speichern.
 
 ## Häufige Probleme

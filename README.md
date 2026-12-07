@@ -11,13 +11,13 @@ Alles läuft **lokal im Heimnetz** – ohne Cloud und ohne Konto. Tastendrücke 
 <p align="center">
   <img src="docs/bilder/geraet-hochkant.png" alt="Kumiki Deck hochkant: Mikro, Kamera, Live, Aufnahme, Spotify mit laufendem Titel, Browser, Chat und eine Twitch-Taste mit Zuschauerzahl" height="380">
   &nbsp;&nbsp;
-  <img src="docs/bilder/geraet-quer.png" alt="Dieselbe Seite quer für die Halterung" height="380">
+  <img src="docs/bilder/geraet-quer.png" alt="Dieselbe Seite quer" height="380">
 </p>
 <p align="center"><sub>Vorschau aus der App: dieselbe Seite hochkant (Standard) und quer (mit Halterung), Tasten im Zustand „an“.</sub></p>
 
 Kumiki ist ein Projekt von Kevin Chromik. Dieses Repository enthält keinen Kumiki-Code und keine
-Kumiki-Modelle, sondern nur ein Widget für die offizielle Widget-Schnittstelle, die PC-App und ein
-Konzept für eine Halterung von Extruma.
+Kumiki-Modelle, sondern nur ein Widget für die offizielle Widget-Schnittstelle und die PC-App von
+Extruma.
 
 **Kontakt:** Änderungsvorschläge, Wünsche oder Fehler gerne an
 [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de).
@@ -26,7 +26,6 @@ Konzept für eine Halterung von Extruma.
 | --- | --- |
 | `app/` | PC-App `kumikideck` (Go, nur Standardbibliothek, eine EXE ohne Installation) |
 | `widget/` | Kumiki-Widget `extruma.deck` (Lua), Packer und Test-Harness |
-| `hardware/halterung/` | Konzept einer Tischhalterung „Bügel“ (OpenSCAD, parametrisch, **noch nicht gedruckt und getestet**) |
 | `docs/` | Installation, Sicherheit, Protokoll, Konfiguration, UI-API |
 
 ## Funktionen
@@ -155,8 +154,6 @@ Versionsinfo stecken in `app/cmd/kumikideck/rsrc_windows_amd64.syso` (Quelle: `a
 - Getestet: Go-Kern (Unit-, Ende-zu-Ende- und Race-Tests), Widget im Lua-Testaufbau mit
   nachgebildeter Kumiki-API, Oberfläche im Browser, Einrichtung am echten Kumiki (Firmware 0.24.1).
 - Noch offen: macOS/Linux-Version der App, signierte EXE (ohne Signatur warnt SmartScreen).
-- Die Tischhalterung ist ein **Konzept**: Sie wurde konstruiert, aber noch nicht gedruckt und am Kumiki
-  ausprobiert. Maße und Passungen können noch abweichen.
 - Twitch- und YouTube-Abfrage sind mit nachgebildeten Antworten getestet, noch nicht mit echten Kanälen.
   Die YouTube-Erkennung liest die öffentliche Kanalseite und kann brechen, wenn YouTube sie umbaut.
 - Spotify: liest den Fenstertitel der Spotify-App für Windows (Desktop- oder Store-Version); der
