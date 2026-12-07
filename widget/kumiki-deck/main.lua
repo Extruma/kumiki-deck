@@ -1,4 +1,4 @@
--- Kumiki Deck 0.3.7, MIT+Commons Clause (c) 2026 Extruma
+-- Kumiki Deck 0.3.8, MIT+Commons Clause (c) 2026 Extruma
 -- Ausfuehrungslimit: Seite wird stueckweise aufgebaut (Plan, dann 2 Tasten je Ereignis).
 local W,H,M,G,T0,RO=480,320,8,8,36,90
 local S,F,ty,TB,TS=string,string.format,type,"table","string"
@@ -48,16 +48,11 @@ local function icon(k)
  if c~=nil then return c or nil end
  ic[k]=false
  local d=ty(m.icons)==TB and m.icons[k]
- if ty(d)~=TB or ty(d.d)~=TB or ty(d.p)~=TB then return nil end
- local pal,w={},0
+ if ty(d)~=TB or ty(d.d)~=TB or ty(d.p)~=TB or #d.d<1 or #d.d>32 then return nil end
+ local pal,w={},#str(d.d[1])
  for i=1,mn(#d.p,15) do pal[i]=col(d.p[i],"FFFFFF") end
- if #pal==0 then pal[1]="#FFFFFF" end
- if #d.d<1 or #d.d>32 then return nil end
- for i=1,#d.d do
-  local s=d.d[i]
-  if ty(s)~=TS or #s<1 or #s>32 or (w>0 and #s~=w) then return nil end
-  w=#s
- end
+ for i=1,#d.d do if #str(d.d[i])~=w or w>32 then return nil end end
+ if w<1 or #pal<1 then return nil end
  c={pal=pal,rows=d.d,w=w,h=#d.d}
  ic[k]=c
  return c
@@ -76,24 +71,30 @@ local function pk(on,a,o) if on and ty(o)==TS and o~="" then return o end return
 local function fit(it)
  local n,px=1,0
  for _,v in ipairs(it) do
-  n=n+1+(v.lab and 1 or 0)+(v.l2 and 1 or 0)
+  n=n+1+#v.ls
   if v.ik then n=n+1 px=px+v.sw*v.sh end
  end
  if n<=32 and px<=4096 then return end
  it.cut=true
- if n>32 then for _,v in ipairs(it) do if v.ik and v.lab then v.lab=nil n=n-1 end end end
- for i=#it,1,-1 do if n<=32 then break end local v=it[i] if v.l2 then v.l2=nil n=n-1 end end
+ if n>32 then for _,v in ipairs(it) do if v.ik then n=n-#v.ls v.ls={} end end end
  for i=#it,1,-1 do if n<=32 and px<=4096 then return end local v=it[i] if v.ik then px=px-v.sw*v.sh n=n-1 v.ik=nil end end
- for i=#it,1,-1 do if n<=32 then return end local v=it[i] if v.lab then v.lab=nil n=n-1 end end
+ for i=#it,1,-1 do if n<=32 then return end local v=it[i] n=n-#v.ls v.ls={} end
  while #it>0 and n>32 do table.remove(it) n=n-1 end
 end
 -- Plan stueckweise: g = {pg,C,R,cw,ch,xo,yo,it,occ,j}
 -- Inhalt einer Taste fuer den Zustand on (Label, 2. Zeile, Symbol, Farben)
+-- Label in Zeilen (Trennzeichen \n, hoechstens 4)
+local function lines(t)
+ local r,a={},1
+ for i=1,#t+1 do if (i>#t or S.byte(t,i)==10) and #r<4 then if i>a then r[#r+1]=S.sub(t,a,i-1) end a=i+1 end end
+ return r
+end
+-- Inhalt einer Taste fuer den Zustand on (Zeilen, Symbol, Farben)
 local function fill(v,on)
  local b=v.b
- local lab,l2,ik=utr(pk(on,b.l,b.ol),40),utr(pk(on,b.u,b.ou),40),pk(on,b.i,b.oi)
+ local ik=pk(on,b.i,b.oi)
  local sw,sh=peek(ik)
- v.on,v.lab,v.l2,v.ik,v.sw,v.sh,v.bg,v.fg=on,lab~="" and lab or nil,l2~="" and l2 or nil,sw and ik or nil,sw,sh,pk(on,b.bg,b.obg),pk(on,b.fg,b.ofg)
+ v.on,v.ls,v.ik,v.sw,v.sh,v.bg,v.fg=on,lines(utr(pk(on,b.l,b.ol),100)),sw and ik or nil,sw,sh,pk(on,b.bg,b.obg),pk(on,b.fg,b.ofg)
  return v
 end
 local function pinit(p)
@@ -139,50 +140,39 @@ local function cell(v,out)
  out[1]={type="rect",x=v.x,y=v.y,w=v.w,h=v.h,color=col(v.bg,"3A3A44")}
  local fg,sym,x,y,w,h=col(v.fg,"FFFFFF"),v.ik and icon(v.ik),v.x,v.y,v.w,v.h
  local sp=iv(v.b.sp)
- -- Text einer Zeile: passt er nicht und ist eine Laufschrift-Geschwindigkeit gesetzt, laeuft er durch
- local function ln(t,big)
-  if sp>0 and #t*13>w-4 then return 2,t,true end
-  return lfit(t,w-4,big)
- end
  local function txt(t,s,k,tx,ty) out[#out+1]=k and {type="ticker",x=x+2,y=ty,w=w-4,size=2,text=t,speed=sp,pause=1500,color=fg} or {type="text",x=tx or x+fl((w-#t*13*s/2)/2),y=ty,size=s,text=t,color=fg} end
- local ls,lt,tk
- if v.lab then ls,lt,tk=ln(v.lab,not sym and not v.l2 and h>=80) end
- local lh=ls and ls*8 or 0
- if not sym then
-  if v.l2 then
-   local s2,t2,k2=ln(v.l2)
-   local yy=y+fl(h/2)
-   if ls then txt(lt,ls,tk,nil,yy-2-lh) end
-   if s2 then txt(t2,s2,k2,nil,yy+2) end
-  elseif ls then txt(lt,ls,tk,nil,y+fl((h-lh)/2)) end
-  return
+ -- Zeilen: passt eine nicht und ist ein Laufschrift-Tempo gesetzt, laeuft sie durch
+ local T,L,ls={},0,v.ls
+ for _,t in ipairs(ls) do
+  local s,u,k=2,t,true
+  if not (sp>0 and #t*13>w-4) then s,u=lfit(t,w-4,not sym and #ls==1 and h>=80) k=nil end
+  if s then T[#T+1]={u,s,k} L=L+s*8+2 end
  end
+ local function put(top) for _,q in ipairs(T) do txt(q[1],q[2],q[3],nil,top) top=top+q[2]*8+2 end end
+ if not sym then put(y+fl((h-L+2)/2)) return end
  local cap=fl(mn(w,h)*17/20/mx(sym.w,sym.h))
- local sv=mn(mn(fl((w-4)/sym.w),fl((h-6-(ls and lh+2 or 0))/sym.h)),cap)
+ local sv=mn(mn(fl((w-4)/sym.w),fl((h-6-L)/sym.h)),cap)
  local sh=mn(fl((h-6)/sym.h),5)
- if ls and not tk and w>=2*h and sh>=1 then
-  local ls2,lt2=lfit(v.lab,w-8-sym.w*sh-8)
+ if #T==1 and not T[1][3] and w>=2*h and sh>=1 then
+  local ls2,lt2=lfit(ls[1],w-8-sym.w*sh-8)
   if ls2 then
    local gx=x+fl((w-sym.w*sh-8-fl(#lt2*13*ls2/2))/2)
    out[#out+1]={type="sprite",x=gx,y=y+fl((h-sym.h*sh)/2),scale=sh,palette=sym.pal,frames={sym.rows}}
-   txt(lt2,ls2,false,gx+sym.w*sh+8,y+fl((h-ls2*8)/2))
+   txt(lt2,ls2,nil,gx+sym.w*sh+8,y+fl((h-ls2*8)/2))
    return
   end
  end
- if sv<1 then
-  if ls then txt(lt,ls,tk,nil,y+fl((h-lh)/2)) end
-  return
- end
- local top=y+fl((h-sym.h*sv-(ls and lh+2 or 0))/2)
+ if sv<1 then put(y+fl((h-L+2)/2)) return end
+ local top=y+fl((h-sym.h*sv-L)/2)
  out[#out+1]={type="sprite",x=x+fl((w-sym.w*sv)/2),y=top,scale=sv,palette=sym.pal,frames={sym.rows}}
- if ls then txt(lt,ls,tk,nil,top+sym.h*sv+2) end
+ put(top+sym.h*sv+2)
 end
 -- Statuszeile wie in der App: links LIVE/REC (rot), Mitte Profil | Seite oder Meldung, rechts Uhrzeit
 local function status(I,k)
  local d,e=kumiki.datetime()
  if msg and now()<msgT then e=msg elseif perr then e=perr elseif not m then e="Modell fehlt" elseif ofl then e="PC offline" end
  local pg=m and m.pages[page]
- local ct=e or (m and str(m.pn)~="" and utr(m.pn,16).." | " or "")..(pg and utr(str(pg.n),16) or "")
+ local ct=e or (m and str(m.pn)~="" and m.pn.." | " or "")..(pg and str(pg.n) or "")
  local tm=d and F("%02d:%02d",iv(d.hour),iv(d.min)) or ""
  local ind=(stat.l==1 and "LIVE " or "")..(stat.r==1 and "REC" or "")
  if k>29 then ct,ind,tm=ind..ct.."  "..tm,"","" end
@@ -308,7 +298,7 @@ local function apply(d)
  for _,k in ipairs({"l","r"}) do if d[k]~=nil then stat[k]=iv(d[k]) end end
  if ty(d.o)==TB then upd(d.o) end
  if d.jn~=nil and d.jn~=ljn and m then ljn=d.jn local p=iv(d.j)+1 if p>=1 and p<=#m.pages then page,hl=p,nil end end
- if ty(d.f)==TB and d.f[1]~=nil and d.f[2]~=nil then
+ if ty(d.f)==TB and d.f[2] then
   fx={p=iv(d.f[1])+1,n=iv(d.f[2]),ok=iv(d.f[3])==1,t=now()+1500}
  end
  if ty(d.x)==TS and d.x~="" then note(utr(d.x,40),4000) end
@@ -342,7 +332,7 @@ end
 function on_swipe(dir)
  if not m or #m.pages<2 then return end
  page=page+(dir=="left" and 1 or -1)
- if page>#m.pages then page=1 elseif page<1 then page=#m.pages end
+ page=(page-1)%#m.pages+1
  hl=nil
  draw()
 end

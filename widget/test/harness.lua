@@ -709,8 +709,9 @@ do
   local P = modelA(7); P.hk = 1
   P.pages = { { n = "Musik", r = 5, c = 2, b = {
     { n = 1, x = 0, y = 0, w = 2, h = 1, l = "Daft Punk | One More Time (Radio Edit)", i = "", bg = "1DB954", fg = "FFFFFF", on = 0, sp = 40 },
-    { n = 3, x = 0, y = 1, w = 2, h = 1, l = "Daft Punk", u = "One More Time", i = "", bg = "1DB954", fg = "FFFFFF", on = 0, sp = 40 },
+    { n = 3, x = 0, y = 1, w = 2, h = 1, l = "Daft Punk\nOne More Time", i = "", bg = "1DB954", fg = "FFFFFF", on = 0, sp = 40 },
     { n = 5, x = 0, y = 2, w = 1, h = 1, l = "Sehr langer Text ohne Tempo", i = "", bg = "3A3A44", fg = "FFFFFF", on = 0 },
+    { n = 7, x = 0, y = 3, w = 1, h = 2, l = "CPU 23\nRAM 61\nGPU 5", i = "mic", bg = "3A3A44", fg = "FFFFFF", on = 0 },
   } } }
   boot(P, "ticker")
   local tk, tx = {}, {}
@@ -723,6 +724,15 @@ do
   for _, t in ipairs(tx) do if t == "Daft Punk" or t == "One More Time" then two = two + 1 end end
   ck(two == 2, "zweite Zeile gezeichnet (" .. table.concat(tx, ", ") .. ")")
   ck(#tk == 1, "ohne Tempo kein Ticker (" .. #tk .. ")")
+  local cpu, ram, spr
+  for _, it in ipairs(lastScene.items) do
+    if it.text == "CPU 23" then cpu = it end
+    if it.text == "RAM 61" then ram = it end
+    if it.type == "sprite" then spr = it end
+  end
+  local gpu
+  for _, it in ipairs(lastScene.items) do if it.text == "GPU 5" then gpu = it end end
+  ck(spr and cpu and ram and gpu and spr.y < cpu.y and cpu.y < ram.y and ram.y < gpu.y, "Symbol und drei Zeilen untereinander")
   snap("14-laufschrift")
 end
 

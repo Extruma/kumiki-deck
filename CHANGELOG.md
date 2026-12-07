@@ -3,6 +3,13 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.6.4 – 2026-12-07
+
+- **Mehrere Zeilen mit `{br}`:** bis zu 4 Zeilen pro Taste, z. B. `CPU {cpu}{br}RAM {ram}{br}GPU {gpu}` –
+  jetzt auch **mit Symbol** (Symbol oben, Zeilen darunter). Das Feld „2. Zeile“ hängt eine weitere Zeile an.
+- Jede Zeile wird einzeln eingepasst; zu lange Zeilen laufen als Laufschrift (wenn eingestellt).
+- Widget 0.3.8 (schlanker umgebaut) – nach dem Update *Einstellungen → Updates → Widget aktualisieren*.
+
 ## 0.6.3 – 2026-12-07
 
 - **Zeilenumbruch `{br}`** in jedem Label: `Szene{br}Gaming` zeigt „Szene“ oben und „Gaming“ darunter.

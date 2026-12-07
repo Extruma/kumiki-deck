@@ -411,8 +411,8 @@
   const svgOnly = (b, on) => { const o = b.on || {}; const img = (on && o.image) || (on && o.icon ? '' : b.style.image) || ''; return !!img && KD.isSvg(img); };
   /* Seitenbudget (PROTOCOL.md §3): Statuszeile 1 + je Taste Rechteck + Symbol + Label <= 32 Einträge, <= 4096 Sprite-Pixel. */
   function localBudget(pg) {
-    const t = (pg.buttons || []).map((b) => ({ sym: !b.style.hideIcon && !!deviceSymbol(b, false), lab: b.style.showLabel !== false && !!(b.style.label || '').trim(), l2: !!b.style.hideIcon && !!(b.style.label2 || (b.on && b.on.label2) || /\{br\}/.test((b.style.label || '') + ((b.on && b.on.label) || ''))) }));
-    const calc = (dropLab, dropSym) => { let e = 1, px = 0; t.forEach((x) => { const sym = x.sym && !dropSym, lab = x.lab && !(dropLab && x.sym); e += 1 + (sym ? 1 : 0) + (lab ? 1 : 0) + (lab && x.l2 ? 1 : 0); if (sym) px += 256; }); return { entries: e, pixels: px }; };
+    const t = (pg.buttons || []).map((b) => ({ sym: !b.style.hideIcon && !!deviceSymbol(b, false), lab: b.style.showLabel !== false && !!(b.style.label || '').trim(), l2: Math.max(0, Math.min(4, (b.style.label || '').split('{br}').concat([b.style.label2 || '']).filter((x) => x.trim()).length) - 1) }));
+    const calc = (dropLab, dropSym) => { let e = 1, px = 0; t.forEach((x) => { const sym = x.sym && !dropSym, lab = x.lab && !(dropLab && x.sym); e += 1 + (sym ? 1 : 0) + (lab ? 1 + x.l2 : 0); if (sym) px += 256; }); return { entries: e, pixels: px }; };
     const ok = (b) => b.entries <= 32 && b.pixels <= 4096;
     const full = calc(false, false); /* wie die App: Zahlen der vollen Darstellung */
     const mode = ok(full) ? 'voll' : ok(calc(true, false)) ? 'symbol' : 'label';
@@ -470,9 +470,8 @@
     const k = Math.floor(aw * 2 / 13); if (k < 1) return [0, ''];
     return [1, [...t].slice(0, k).join('')];
   }
-  function deviceInner(w, hh, sym, lab, lab2, sp, fg) {
+  function deviceInner(w, hh, sym, ls, sp, fg) {
     const box = h('div', { class: 'dev-in' });
-    const ln = (t, big) => (sp > 0 && blen(t) * 13 > w - 4 ? [2, t, true] : lfitJS(t, w - 4, big));
     const txt = (t, sz, tk, x, y) => {
       if (tk) {
         const tw = Math.round(blen(t) * 6.5 * 2), vis = w - 4, dur = (tw + vis) / sp;
@@ -481,23 +480,21 @@
         box.appendChild(h('div', { class: 'dev-tk', style: { left: '2px', top: y + 'px', width: vis + 'px', height: '18px' } }, sp1));
       } else box.appendChild(h('span', { class: 'dev-t', style: { left: (x == null ? Math.floor((w - blen(t) * 13 * sz / 2) / 2) : x) + 'px', top: y + 'px', fontSize: 9.6 * sz + 'px', lineHeight: 8 * sz + 'px' } }, t));
     };
-    const spr = (px, x, y) => { const c = KD.spriteCanvas(sym.kind, sym.id, px, 'kspr', (cv) => { if (sym.kind === 'icon' && KD.GLYPHS[sym.id]) cv.replaceWith(KD.glyph(sym.id, px, 'kg')); }, fg); const wrap = h('div', { class: 'dev-s', style: { left: x + 'px', top: y + 'px', width: px + 'px', height: px + 'px' } }, c); box.appendChild(wrap); };
-    let ls = 0, lt = '', tk = false;
-    if (lab) [ls, lt, tk] = ln(lab, !sym && !lab2 && hh >= 80);
-    const lh = ls * 8;
-    if (!sym) {
-      if (lab2) {
-        const [s2, t2, k2] = ln(lab2); const yy = Math.floor(hh / 2);
-        if (ls) txt(lt, ls, tk, null, yy - 2 - lh);
-        if (s2) txt(t2, s2, k2, null, yy + 2);
-      } else if (ls) txt(lt, ls, tk, null, Math.floor((hh - lh) / 2));
-      return box;
-    }
+    const spr = (px, x, y) => { const c = KD.spriteCanvas(sym.kind, sym.id, px, 'kspr', (cv) => { if (sym.kind === 'icon' && KD.GLYPHS[sym.id]) cv.replaceWith(KD.glyph(sym.id, px, 'kg')); }, fg); box.appendChild(h('div', { class: 'dev-s', style: { left: x + 'px', top: y + 'px', width: px + 'px', height: px + 'px' } }, c)); };
+    /* wie cell() im Widget: Zeilen messen, Laufschrift für zu lange Zeilen */
+    const T = []; let L = 0;
+    ls.forEach((t) => {
+      let q;
+      if (sp > 0 && blen(t) * 13 > w - 4) q = [t, 2, true]; else { const f = lfitJS(t, w - 4, !sym && ls.length === 1 && hh >= 80); q = [f[1], f[0], false]; }
+      if (q[1]) { T.push(q); L += q[1] * 8 + 2; }
+    });
+    const put = (top) => T.forEach((q) => { txt(q[0], q[1], q[2], null, top); top += q[1] * 8 + 2; });
+    if (!sym) { put(Math.floor((hh - L + 2) / 2)); return box; }
     const cap = Math.floor(Math.min(w, hh) * 17 / 20 / 16);
-    const sv = Math.min(Math.floor((w - 4) / 16), Math.floor((hh - 6 - (ls ? lh + 2 : 0)) / 16), cap);
+    const sv = Math.min(Math.floor((w - 4) / 16), Math.floor((hh - 6 - L) / 16), cap);
     const sh = Math.min(Math.floor((hh - 6) / 16), 5);
-    if (ls && !tk && w >= 2 * hh && sh >= 1) {
-      const [ls2, lt2] = lfitJS(lab, w - 8 - 16 * sh - 8);
+    if (T.length === 1 && !T[0][2] && w >= 2 * hh && sh >= 1) {
+      const [ls2, lt2] = lfitJS(ls[0], w - 8 - 16 * sh - 8);
       if (ls2) {
         const gx = Math.floor((w - 16 * sh - 8 - Math.floor(blen(lt2) * 13 * ls2 / 2)) / 2);
         spr(16 * sh, gx, Math.floor((hh - 16 * sh) / 2));
@@ -505,27 +502,25 @@
         return box;
       }
     }
-    if (sv < 1) { if (ls) txt(lt, ls, tk, null, Math.floor((hh - lh) / 2)); return box; }
-    const top = Math.floor((hh - 16 * sv - (ls ? lh + 2 : 0)) / 2);
+    if (sv < 1) { put(Math.floor((hh - L + 2) / 2)); return box; }
+    const top = Math.floor((hh - 16 * sv - L) / 2);
     spr(16 * sv, Math.floor((w - 16 * sv) / 2), top);
-    if (ls) txt(lt, ls, tk, null, top + 16 * sv + 2);
+    put(top + 16 * sv + 2);
     return box;
   }
   function keyEl(b, pg, cw, ch, bud) {
     const full = S.mode === 'full', on = isOn(b), s = b.style, o = b.on || {}, t = S.cfg.theme || {};
     const w = b.colSpan * cw + (b.colSpan - 1) * G.GAP, hh = b.rowSpan * ch + (b.rowSpan - 1) * G.GAP;
-    /* {br} = zweite Zeile (wie engine.splitBr) */
-    const brSplit = (l, l2) => { const i = l.indexOf('{br}'); if (i < 0) return [l, l2]; const b2 = l.slice(i + 4).split('{br}').join(' ').trim(); return [l.slice(0, i).trim(), l2 ? (b2 + ' ' + l2).trim() : b2]; };
-    const [rl, rl2] = brSplit((on && o.label) || s.label || '', (on && o.label2) || s.label2 || '');
-    const label = dynText(rl, b.status || '');
-    const label2 = dynText(rl2, b.status || '');
+    /* {br} = neue Zeile, „2. Zeile“ hängt eine an; höchstens 4 (wie engine.splitLines) */
+    const lines = ((on && o.label) || s.label || '').split('{br}').concat([(on && o.label2) || s.label2 || '']).map((x) => dynText(x.trim(), b.status || '')).filter((x) => x).slice(0, 4);
+    const label = lines.join(' · ');
     const icon = (on && o.icon) || s.icon || '';
     const bg = (on && o.bg) || s.bg || t.bg || '1E1E24', fg = (on && o.fg) || s.fg || t.fg || 'FFFFFF';
     const img = full ? (on && o.image) || s.image || '' : '';
     const sym = full || s.hideIcon ? null : deviceSymbol(b, on);
     const dropLab = !full && bud && bud.mode === 'symbol' && !!sym, dropSym = !full && bud && bud.mode === 'label';
     const showLabel = s.showLabel !== false && !!label && !dropLab;
-    const shown = full ? (label2 ? label + ' | ' + label2 : label) : label;
+    const shown = label;
     const radius = full ? SHAPE_R(s, w, hh) : '10px';
     const border = full && KD.normHex(s.border) ? '2px solid #' + KD.normHex(s.border) : '1px solid rgba(255,255,255,.07)';
     const fs = full ? s.fontSize || 14 : 14;
@@ -544,8 +539,7 @@
     });
     if (img) el.appendChild(h('div', { class: 'key-img', style: { backgroundImage: 'url("/assets/' + encodeURIComponent(img) + '")', borderRadius: 'inherit' } }));
     if (!full) {
-      const dl = showLabel ? (s.hideIcon ? [label, label2] : [label2 ? label + ' | ' + label2 : label, '']) : ['', ''];
-      el.appendChild(deviceInner(w, hh, dropSym ? null : sym, dl[0], dl[1], (s.scroll | 0), fg));
+      el.appendChild(deviceInner(w, hh, dropSym ? null : sym, showLabel ? lines : [], (s.scroll | 0), fg));
     } else {
       const inner = h('div', { class: 'key-in' });
       if (icon && KD.GLYPHS[icon] && !s.hideIcon) inner.appendChild(KD.glyph(icon, gsz, 'kg'));

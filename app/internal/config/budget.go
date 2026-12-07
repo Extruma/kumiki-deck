@@ -66,7 +66,7 @@ func PageBudget(pg *Page) Budget {
 		}
 		if lb {
 			full++
-			if !ic && (b.Style.Label2 != "" || b.On.Label2 != "" || strings.Contains(b.Style.Label+b.On.Label, "{br}")) {
+			if b.Style.Label2 != "" || b.On.Label2 != "" || strings.Contains(b.Style.Label+b.On.Label, "{br}") {
 				full++ // zweite Zeile
 				reduced++
 			}
@@ -121,4 +121,15 @@ func isLoopback(host string) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// lineCount zählt die Zeilen eines Labels (getrennt durch {br}, plus „2. Zeile“; höchstens 4).
+func lineCount(l, l2 string) int {
+	n := 0
+	for _, p := range append(strings.Split(l, "{br}"), l2) {
+		if strings.TrimSpace(p) != "" {
+			n++
+		}
+	}
+	return min(n, 4)
 }

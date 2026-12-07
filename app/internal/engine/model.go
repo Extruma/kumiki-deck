@@ -64,8 +64,6 @@ type ModelBtn struct {
 	Oi  string `json:"oi"`
 	Obg string `json:"obg"`
 	Ofg string `json:"ofg"`
-	U   string `json:"u,omitempty"`  // zweite Zeile (nur ohne Symbol)
-	Ou  string `json:"ou,omitempty"` // zweite Zeile im Zustand „an“
 	Sp  int    `json:"sp,omitempty"` // Laufschrift-Tempo (Pixel/Sekunde), 0 = kürzen
 }
 
@@ -78,20 +76,21 @@ func Truncate(s string, max int) string {
 	return string(r[:max])
 }
 
-// BrTag im Label wechselt in die zweite Zeile (nur ohne Symbol; mit Symbol werden beide Teile mit „ | “ verbunden).
+// BrTag im Label beginnt eine neue Zeile (bis zu MaxLines Zeilen; „2. Zeile“ hängt eine an).
 const BrTag = "{br}"
 
-// splitBr teilt ein Label an {br}: davor = Zeile 1, danach (+ evtl. eigene 2. Zeile) = Zeile 2.
-func splitBr(l, l2 string) (string, string) {
-	a, b, ok := strings.Cut(l, BrTag)
-	if !ok {
-		return l, l2
+// MaxLines ist die Zahl der Zeilen, die das Widget je Taste zeichnet.
+const MaxLines = 4
+
+// splitLines teilt ein Label an {br} und hängt l2 (Feld „2. Zeile“) als weitere Zeile an.
+func splitLines(l, l2 string) []string {
+	var out []string
+	for _, p := range append(strings.Split(l, BrTag), l2) {
+		if p = strings.TrimSpace(p); p != "" && len(out) < MaxLines {
+			out = append(out, p)
+		}
 	}
-	b = strings.TrimSpace(strings.ReplaceAll(b, BrTag, " "))
-	if l2 != "" {
-		b = strings.TrimSpace(b + " " + l2)
-	}
-	return strings.TrimSpace(a), b
+	return out
 }
 
 func join(a, b string) string {
@@ -339,13 +338,15 @@ func (e *Engine) build(withBudget bool) Model {
 			hide := b.Style.HideIcon
 			long = b.Style.Scroll > 0
 			if b.Style.ShowLabel {
-				l, l2 := splitBr(b.Style.Label, b.Style.Label2)
-				ol, ol2 := splitBr(b.On.Label, b.On.Label2)
-				if !hide { // mit Symbol nur eine Zeile: „Label | Zeile 2“
-					l, ol, l2, ol2 = join(l, l2), join(ol, ol2), "", ""
+				// Zeilen werden für das Widget mit "\n" verbunden (jede Zeile einzeln gekürzt).
+				lines := func(l, l2 string) string {
+					ls := splitLines(l, l2)
+					for i := range ls {
+						ls[i] = label(ls[i], b.Status)
+					}
+					return strings.Join(ls, "\n")
 				}
-				mb.L, mb.U = label(l, b.Status), label(l2, b.Status)
-				mb.Ol, mb.Ou = label(ol, b.Status), label(ol2, b.Status)
+				mb.L, mb.Ol = lines(b.Style.Label, b.Style.Label2), lines(b.On.Label, b.On.Label2)
 				mb.Sp = max(0, min(b.Style.Scroll, 200))
 			}
 			if hide {

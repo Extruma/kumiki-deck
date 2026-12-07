@@ -212,13 +212,12 @@
       h('input', { type: 'text', value: t.label || '', 'data-focus': isOn ? 'labelon' : 'label', placeholder: isOn ? 'wie normal: ' + (base.label || '–') : 'Beschriftung', maxlength: '40',
         oninput: (e) => set(() => { t.label = e.target.value; }, 'label' + isOn + b.id) }),
       h('span', { class: 'hint' }, new RegExp(KD.TAGRE.source).test(t.label || '') ? 'Platzhalter werden live ersetzt (Systemwerte etwa alle 10 s). Am Gerät bis 40 Zeichen – passt es nicht, läuft es als Laufschrift (Aussehen → Laufschrift) oder wird gekürzt.' : 'Am Gerät werden die ersten 12 Zeichen gezeigt.' + (t.label && t.label.length > 12 ? ' Dieses Label wird gekürzt.' : ''))));
-    if ((t.label || '').includes('{br}') && !base.hideIcon) box.appendChild(h('div', { class: 'note', role: 'note' }, KD.ico('info', 16), h('span', null, '{br} macht nur ohne Symbol eine zweite Zeile – mit Symbol werden beide Teile mit „ | “ in einer Zeile gezeigt. „Symbol anzeigen“ ausschalten für zwei Zeilen.')));
     box.appendChild(h('details', { class: 'tags' }, h('summary', null, 'Platzhalter (Zeilenumbruch, Live-Werte)'),
-      h('ul', { class: 'small muted' }, ...[['{br}', 'Zeilenumbruch: danach geht es in der 2. Zeile weiter (nur ohne Symbol, sonst „ | “)'], ['{cpu} {ram} {gpu}', 'Auslastung in %'], ['{volume}', 'Gesamtlautstärke'], ['{volume:Spotify.exe}', 'Lautstärke eines Programms'], ['{ha:sensor.temperatur}', 'Wert aus Home Assistant'], ['{uptime}', 'Laufzeit des OBS-Streams'], ['{timer} {timer:name}', 'Restzeit / Stoppuhr (Aktion „Timer“)'], ['{artist} {title} {song}', 'Spotify (Statusquelle „Spotify spielt“)'], ['{viewers}', 'Zuschauer (Twitch/YouTube)']].map(([c, d]) => h('li', null, h('code', null, c), ' – ', d)))));
-    if (base.hideIcon) box.appendChild(h('label', { class: 'field' }, h('span', { class: 'lbl' }, '2. Zeile'),
+      h('ul', { class: 'small muted' }, ...[['{br}', 'Neue Zeile – bis zu 4 Zeilen, z. B. CPU {cpu}{br}RAM {ram}'], ['{cpu} {ram} {gpu}', 'Auslastung in %'], ['{volume}', 'Gesamtlautstärke'], ['{volume:Spotify.exe}', 'Lautstärke eines Programms'], ['{ha:sensor.temperatur}', 'Wert aus Home Assistant'], ['{uptime}', 'Laufzeit des OBS-Streams'], ['{timer} {timer:name}', 'Restzeit / Stoppuhr (Aktion „Timer“)'], ['{artist} {title} {song}', 'Spotify (Statusquelle „Spotify spielt“)'], ['{viewers}', 'Zuschauer (Twitch/YouTube)']].map(([c, d]) => h('li', null, h('code', null, c), ' – ', d)))));
+    box.appendChild(h('label', { class: 'field' }, h('span', { class: 'lbl' }, '2. Zeile'),
       h('input', { type: 'text', value: t.label2 || '', placeholder: isOn ? 'wie normal: ' + (base.label2 || '–') : 'optional, z. B. {title}', maxlength: '40',
         oninput: (e) => set(() => { if (e.target.value) t.label2 = e.target.value; else delete t.label2; }, 'label2' + isOn + b.id) }),
-      h('span', { class: 'hint' }, 'Zweite Zeile unter dem Label – nur ohne Symbol.')));
+      h('span', { class: 'hint' }, 'Optional, wird als weitere Zeile angehängt. Mehr Zeilen: {br} im Label (bis zu 4).')));
     if (!isOn) {
       box.appendChild(KD.switchEl(base.showLabel !== false, (v) => set(() => { base.showLabel = v; }, null, false), 'Label anzeigen'));
       box.appendChild(KD.switchEl(!base.hideIcon, (v) => set(() => { if (v) delete base.hideIcon; else base.hideIcon = true; }, null, false), 'Symbol anzeigen'));
@@ -269,17 +268,17 @@
     if (kind === 'spotify.playing') {
       const sp = S.status && S.status.spotify;
       const o = b.on || (b.on = {});
-      const two = !!b.style.hideIcon && !!o.label2;
+      const two = !!o.label2;
       const artist = /\{artist\}/.test((o.label || '') + (o.label2 || ''));
       const apply = (tw, ar) => set(() => {
         b.on = b.on || {};
-        if (tw) { b.style.hideIcon = true; b.on.label = ar ? '{artist}' : '{title}'; if (ar) b.on.label2 = '{title}'; else delete b.on.label2; }
+        if (tw) { b.on.label = ar ? '{artist}' : '{title}'; if (ar) b.on.label2 = '{title}'; else delete b.on.label2; }
         else { delete b.on.label2; b.on.label = ar ? '{artist} | {title}' : '{title}'; }
         if (!b.style.scroll) b.style.scroll = 40;
       }, null, false);
-      box.appendChild(KD.fieldDiv('Anzeige', KD.segmented([['one', 'Eine Zeile'], ['two', 'Zwei Zeilen']], two ? 'two' : 'one', (v) => apply(v === 'two', artist), 'Anzeige des Titels'), two ? 'Oben Künstler, unten Titel – das Musiksymbol ist dafür ausgeblendet.' : 'Künstler | Titel in einer Zeile. Zu lang? Dann läuft der Text durch (Tempo unter „Aussehen“ → Laufschrift).'));
+      box.appendChild(KD.fieldDiv('Anzeige', KD.segmented([['one', 'Eine Zeile'], ['two', 'Zwei Zeilen']], two ? 'two' : 'one', (v) => apply(v === 'two', artist), 'Anzeige des Titels'), two ? 'Oben Künstler, unten Titel.' : 'Künstler | Titel in einer Zeile. Zu lang? Dann läuft der Text durch (Tempo unter „Aussehen“ → Laufschrift).'));
       box.appendChild(KD.switchEl(artist, (v) => apply(two, v), 'Künstler anzeigen'));
-      box.appendChild(KD.switchEl(!b.style.hideIcon, (v) => set(() => { if (v) { delete b.style.hideIcon; if (b.on && b.on.label2) { b.on.label = '{artist} | {title}'; delete b.on.label2; } } else b.style.hideIcon = true; }, null, false), 'Musiksymbol anzeigen'));
+      box.appendChild(KD.switchEl(!b.style.hideIcon, (v) => set(() => { if (v) delete b.style.hideIcon; else b.style.hideIcon = true; }, null, false), 'Musiksymbol anzeigen'));
       box.appendChild(h('div', { class: 'note', role: 'note' }, KD.ico('info', 16), h('span', null, 'Die App liest den laufenden Titel aus der Spotify-App für Windows (alle 2 s). Platzhalter im Label: {artist}, {title}, {song}. ' + (sp && sp.song ? 'Gerade: ' + sp.song : 'Gerade läuft nichts.'))));
       if (!(b.tap || []).length) box.appendChild(h('button', { type: 'button', class: 'btn ghost', onclick: () => set(() => { b.tap = [{ type: 'media', key: 'playpause' }]; }, null, false) }, KD.ico('plus', 14), 'Beim Tippen Play/Pause'));
     }

@@ -615,10 +615,10 @@ func TestHideIconTwoLinesScroll(t *testing.T) {
 	e.poll(context.Background())
 	m := decode(t, e.Model())
 	b := m.Pages[0].B[0]
-	if b.I != "" || b.Oi != "" || b.Ol != "Daft Punk" || b.Ou != "One More Time" || b.Sp != 40 {
+	if b.I != "" || b.Oi != "" || b.Ol != "Daft Punk\nOne More Time" || b.Sp != 40 {
 		t.Fatalf("%+v", b)
 	}
-	if b2 := m.Pages[0].B[1]; b2.L != "A | B" || b2.U != "" {
+	if b2 := m.Pages[0].B[1]; b2.L != "A\nB" {
 		t.Fatalf("%+v", b2)
 	}
 }
@@ -704,13 +704,13 @@ func TestBrTag(t *testing.T) {
 		bs := c.Profiles[0].Pages[0].Buttons
 		bs[0].Style.HideIcon = true
 		bs[0].Style.Label = "Szene{br}Gaming"
-		bs[1].Style.Label = "Licht{br}Büro" // mit Symbol → eine Zeile
+		bs[1].Style.Label = "Licht{br}Büro{br}an{br}3{br}zu viel" // auch mit Symbol, höchstens 4 Zeilen
 	})
 	m := decode(t, e.Model())
-	if b := m.Pages[0].B[0]; b.L != "Szene" || b.U != "Gaming" {
+	if b := m.Pages[0].B[0]; b.L != "Szene\nGaming" {
 		t.Fatalf("%+v", b)
 	}
-	if b := m.Pages[0].B[1]; b.L != "Licht | Büro" || b.U != "" {
+	if b := m.Pages[0].B[1]; b.L != "Licht\nBüro\nan\n3" {
 		t.Fatalf("%+v", b)
 	}
 }
