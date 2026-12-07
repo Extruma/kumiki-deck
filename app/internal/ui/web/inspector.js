@@ -27,8 +27,8 @@
     page: { cat: 'Navigation', name: 'Seite wechseln', icon: 'next', def: { to: 'next' }, f: [{ k: 'to', t: 'page', l: 'Ziel' }] },
     profile: { cat: 'Navigation', name: 'Profil wechseln', icon: 'folder', def: { to: '' }, f: [{ k: 'to', t: 'profile', l: 'Profil' }] },
     delay: { cat: 'Pause', name: 'Pause', icon: 'timer', def: { ms: 500 }, f: [{ k: 'ms', t: 'num', l: 'Dauer in Millisekunden', min: 0, max: 10000, step: 50 }] },
-    focus: { cat: 'System', name: 'Fenster nach vorne holen', icon: 'monitor', def: { path: '' }, f: [{ k: 'path', t: 'app', l: 'Programm (Name oder Pfad)', ph: 'Spotify.exe' }] },
-    volume: { cat: 'Medien', name: 'Lautstärke', icon: 'vol-up', def: { path: '', do: 'up', value: 10 }, f: [{ k: 'path', t: 'text', l: 'Programm (leer = Gesamtlautstärke)', ph: 'z. B. Spotify.exe' }, { k: 'do', t: 'select', l: 'Aktion', o: [['up', 'Lauter um …'], ['down', 'Leiser um …'], ['set', 'Setzen auf …'], ['mute', 'Stumm umschalten']] }, { k: 'value', t: 'num', l: 'Prozent', min: 0, max: 100, step: 5, u: '%' }] },
+    focus: { cat: 'System', name: 'Fenster nach vorne holen', icon: 'monitor', def: { path: '' }, f: [{ k: 'path', t: 'proc', l: 'Programm', ph: 'z. B. Spotify.exe', src: 'windows' }] },
+    volume: { cat: 'Medien', name: 'Lautstärke', icon: 'vol-up', def: { path: '', do: 'up', value: 10 }, f: [{ k: 'path', t: 'proc', l: 'Programm (leer = Gesamtlautstärke)', ph: 'leer = Gesamtlautstärke', src: 'audio' }, { k: 'do', t: 'select', l: 'Aktion', o: [['up', 'Lauter um …'], ['down', 'Leiser um …'], ['set', 'Setzen auf …'], ['mute', 'Stumm umschalten']] }, { k: 'value', t: 'num', l: 'Prozent', min: 0, max: 100, step: 5, u: '%' }] },
     'obs.replay': { cat: 'OBS', name: 'Replay-Buffer', icon: 'rec', def: { do: 'save' }, f: [{ k: 'do', t: 'select', l: 'Aktion', o: [['save', 'Replay speichern'], ['toggle', 'Umschalten'], ['start', 'Starten'], ['stop', 'Stoppen']] }] },
     'obs.vcam': { cat: 'OBS', name: 'Virtuelle Kamera', icon: 'cam', def: { do: 'toggle' }, f: [{ k: 'do', t: 'select', l: 'Aktion', o: DO3 }] },
     'obs.studio': { cat: 'OBS', name: 'Studio-Modus', icon: 'scene', def: { do: 'toggle' }, f: [{ k: 'do', t: 'select', l: 'Aktion', o: [['toggle', 'Umschalten'], ['on', 'Einschalten'], ['off', 'Ausschalten']] }] },
@@ -324,9 +324,17 @@
     return p;
   }
 
-  function withReload(field, onReload) {
-    const btn = h('button', { class: 'btn tiny', type: 'button', title: 'Aus OBS neu laden', 'aria-label': 'Aus OBS neu laden', onclick: onReload }, KD.ico('refresh', 13), 'Neu laden');
-    return h('div', { class: 'row', style: 'align-items:flex-end;gap:6px' }, h('div', { style: 'flex:1' }, field), btn);
+  function withReload(field, onReload, title) {
+    const t = title || 'Aus OBS neu laden';
+    const btn = h('button', { class: 'btn tiny', type: 'button', title: t, 'aria-label': t, onclick: onReload }, KD.ico('refresh', 13), 'Neu laden');
+    return h('div', { class: 'row', style: 'align-items:flex-start;gap:6px' }, h('div', { style: 'flex:1;min-width:0' }, field), h('div', { style: 'padding-top:24px' }, btn));
+  }
+  async function loadRunning(force) {
+    if (S.runningBusy || (!force && S.running && Date.now() - S.running.t < 15000)) return;
+    S.runningBusy = true;
+    try { const r = await KD.api('GET', '/api/running'); S.running = { audio: r.audio || [], windows: r.windows || [], t: Date.now() }; } catch (e) { S.running = { audio: [], windows: [], t: Date.now() }; }
+    S.runningBusy = false;
+    if (S.cfg) KD.renderInspector();
   }
   async function loadInputs(force) {
     if (!force && S.inputs !== undefined) return;
@@ -471,6 +479,16 @@
         const sc = a.scene || ''; const list = (S.sources || {})[sc];
         if (sc && list === undefined && S.scenes.length) loadSources(sc);
         return withReload(pickOrText(lbl, a[k] || '', (list || []).map((x) => [x, x]), upd, sc ? 'Quellen werden geladen oder OBS ist nicht verbunden – Name von Hand eintragen.' : 'Erst eine Szene wählen.'), () => { if (sc) loadSources(sc, true); });
+      }
+      case 'proc': {
+        if (!S.running || Date.now() - S.running.t > 15000) loadRunning();
+        const r = S.running || {}; const first = (f.src === 'audio' ? r.audio : r.windows) || [], other = (f.src === 'audio' ? r.windows : []) || [];
+        const id = 'dl-' + sk.replace(/[^a-z0-9]/gi, '');
+        const dl = h('datalist', { id }, ...first.map((n) => h('option', { value: n }, f.src === 'audio' ? 'spielt gerade Ton' : 'geöffnet')), ...other.filter((n) => !first.includes(n)).map((n) => h('option', { value: n }, 'geöffnet')));
+        const inp = h('input', { type: 'text', list: id, value: a[k] || '', placeholder: f.ph || '', spellcheck: 'false', autocomplete: 'off', oninput: (e) => upd(e.target.value.trim()) });
+        const chips = h('div', { class: 'chips' }, ...first.slice(0, 8).map((n) => h('button', { type: 'button', class: 'chip pick' + (a[k] === n ? ' sel' : ''), onclick: () => { inp.value = n; upd(n); KD.renderInspector(); } }, n)));
+        const hint = !S.running ? 'Lade laufende Programme …' : first.length ? (f.src === 'audio' ? 'Vorschläge: Programme, die gerade Ton abspielen (wie im Windows-Lautstärkemixer). Auch Programme, die gerade still sind, kannst du eintippen.' : 'Vorschläge: geöffnete Programme.') : (f.src === 'audio' ? 'Gerade spielt kein Programm Ton ab – Namen eintippen (z. B. Spotify.exe) oder „Neu laden“, wenn es läuft.' : 'Keine Programme gefunden – Namen eintippen.');
+        return withReload(h('div', { class: 'field' }, h('span', { class: 'lbl' }, lbl), inp, dl, first.length ? chips : null, h('span', { class: 'hint' }, hint)), () => loadRunning(true), 'Laufende Programme neu laden');
       }
       case 'input': {
         if (S.inputs === undefined && S.scenes.length) loadInputs();

@@ -218,3 +218,45 @@ func b2u(b bool) uint32 {
 	}
 	return 0
 }
+
+// audioApps liefert die EXE-Namen aller Audiositzungen des Standard-Wiedergabegeräts.
+func audioApps() ([]string, error) {
+	var out []string
+	err := withRenderDevice(func(dev comObj) error {
+		mgr, err := activate(dev, &iidIAudioSessionManager2, "Audiositzungen öffnen")
+		if err != nil {
+			return err
+		}
+		defer mgr.release()
+		ep := new(unsafe.Pointer)
+		if err := hresultErr("Audiositzungen auflisten", mgr.invoke(vtMgrGetSessionEnumerator, uintptr(unsafe.Pointer(ep)))); err != nil {
+			return err
+		}
+		en := comObj{*ep}
+		defer en.release()
+		var n int32
+		en.invoke(vtEnumGetCount, uintptr(unsafe.Pointer(&n)))
+		for i := int32(0); i < n; i++ {
+			cp := new(unsafe.Pointer)
+			if int32(en.invoke(vtEnumGetSession, uintptr(i), uintptr(unsafe.Pointer(cp)))) < 0 {
+				continue
+			}
+			ctl := comObj{*cp}
+			c2p := new(unsafe.Pointer)
+			if int32(ctl.invoke(vtQueryInterface, uintptr(unsafe.Pointer(&iidIAudioSessionControl2)), uintptr(unsafe.Pointer(c2p)))) >= 0 {
+				c2 := comObj{*c2p}
+				var pid uint32
+				c2.invoke(vtCtlGetProcessID, uintptr(unsafe.Pointer(&pid)))
+				c2.release()
+				if pid != 0 {
+					if name := processName(pid); name != "" {
+						out = append(out, name)
+					}
+				}
+			}
+			ctl.release()
+		}
+		return nil
+	})
+	return out, err
+}

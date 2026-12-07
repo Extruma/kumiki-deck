@@ -63,6 +63,9 @@ type Platform interface {
 	// FocusWindow holt das Fenster eines laufenden Programms (z. B. "Spotify.exe") nach
 	// vorne; false, wenn das Programm kein sichtbares Fenster hat.
 	FocusWindow(exe string) (bool, error)
+	// RunningApps liefert laufende Programme (EXE-Namen, sortiert): audio = mit Ton im
+	// Lautstärkemixer, windows = mit sichtbarem Fenster.
+	RunningApps() (audio, windows []string, err error)
 
 	// Autostart für den aktuellen Nutzer (Windows: HKCU\...\Run, Wert "KumikiDeck").
 	Autostart() (bool, error)

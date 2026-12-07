@@ -5,6 +5,7 @@
 package platform
 
 import (
+	"sort"
 	"strings"
 	"sync"
 	"syscall"
@@ -181,4 +182,55 @@ func findWindow(exe string) uintptr {
 	findState.exe, findState.hwnd = exe, 0
 	call(procEnumWindows, findState.cb, 0)
 	return findState.hwnd
+}
+
+var listState struct {
+	sync.Mutex
+	names map[string]bool
+	cb    uintptr
+	once  sync.Once
+}
+
+func listProc(hwnd, _ uintptr) uintptr {
+	if v, _ := call(procIsWindowVisible, hwnd); v == 0 {
+		return 1
+	}
+	if n, _ := call(procGetWindowTextLenW, hwnd); n == 0 {
+		return 1
+	}
+	var pid uint32
+	call(procGetWindowThreadProcessID, hwnd, uintptr(unsafe.Pointer(&pid)))
+	if pid != 0 {
+		if name := processName(pid); name != "" {
+			listState.names[name] = true
+		}
+	}
+	return 1
+}
+
+// RunningApps listet Programme mit Ton (Lautstärkemixer) und mit sichtbarem Fenster.
+func (w *winPlatform) RunningApps() ([]string, []string, error) {
+	listState.once.Do(func() { listState.cb = syscall.NewCallback(listProc) })
+	listState.Lock()
+	listState.names = map[string]bool{}
+	call(procEnumWindows, listState.cb, 0)
+	wins := sortedKeys(listState.names)
+	listState.Unlock()
+	a, err := audioApps()
+	seen := map[string]bool{}
+	for _, n := range a {
+		seen[n] = true
+	}
+	return sortedKeys(seen), wins, err
+}
+
+func sortedKeys(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		if !strings.EqualFold(k, "explorer.exe") && !strings.EqualFold(k, "ApplicationFrameHost.exe") && !strings.EqualFold(k, "TextInputHost.exe") {
+			out = append(out, k)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i]) < strings.ToLower(out[j]) })
+	return out
 }

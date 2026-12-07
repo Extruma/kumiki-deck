@@ -3,6 +3,13 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.6.1 – 2026-12-07
+
+- Aktion „Lautstärke“: Das Feld „Programm“ schlägt laufende Programme vor – zuerst die, die gerade Ton
+  abspielen (wie im Windows-Lautstärkemixer), als Auswahl-Chips und in der Eingabeliste. „Neu laden“
+  aktualisiert die Liste.
+- Aktion „Fenster nach vorne holen“: Vorschläge aus den geöffneten Programmen.
+
 ## 0.6.0 – 2026-12-07
 
 - **Systemwerte auf Tasten:** `{cpu}`, `{ram}`, `{gpu}` (Auslastung in %).

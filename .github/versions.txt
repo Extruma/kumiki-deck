@@ -2,3 +2,4 @@
 # app/cmd/kumikideck/main.go und baut sie aus dem jeweils neuesten Stand von main.
 # (0.5.2–0.5.8 sind zurückgezogen, siehe withdrawn.txt.)
 0.5.9 8da30939cefd7cbdbcb3f5f424a31803cddba424
+0.6.0 d7ff1af14c895cea62e7c2c5bca3eee9eecd21b7

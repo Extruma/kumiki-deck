@@ -148,6 +148,11 @@ func (f *Fake) SetVolume(app, do string, value int) error {
 	return nil
 }
 
+// RunningApps liefert feste Beispielprogramme.
+func (f *Fake) RunningApps() ([]string, []string, error) {
+	return []string{"Spotify.exe", "chrome.exe"}, []string{"Spotify.exe", "chrome.exe", "obs64.exe"}, nil
+}
+
 // FocusWindow protokolliert den Aufruf.
 func (f *Fake) FocusWindow(exe string) (bool, error) { return true, f.rec("focus %s", exe) }
 

@@ -379,3 +379,7 @@ label.k { cursor: pointer; }
 .dev-tk { position: absolute; overflow: hidden; }
 .dev-tk .dev-t { position: absolute; left: 0; top: 0; animation: devtk linear infinite; }
 @keyframes devtk { from { transform: translateX(var(--from)); } to { transform: translateX(var(--to)); } }
+
+.chip.pick { padding: 3px 10px; cursor: pointer; color: var(--text); }
+.chip.pick:hover { border-color: var(--accent); }
+.chip.pick.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--panel2)); }

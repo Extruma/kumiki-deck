@@ -156,6 +156,7 @@ func (u *UI) Handler() http.Handler {
 	m.HandleFunc("GET /api/obs/scenes", u.obsScenes)
 	m.HandleFunc("GET /api/obs/sources", u.obsSources)
 	m.HandleFunc("GET /api/obs/inputs", u.obsInputs)
+	m.HandleFunc("GET /api/running", u.running)
 	m.HandleFunc("GET /api/ha/entities", u.haEntities)
 	m.HandleFunc("POST /api/autostart", u.autostart)
 	m.HandleFunc("GET /api/log", func(w http.ResponseWriter, r *http.Request) {
@@ -707,6 +708,21 @@ func (u *UI) obsSources(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, map[string]any{"sources": src})
+}
+
+// running: GET /api/running → laufende Programme (mit Ton / mit Fenster) für Vorschläge.
+func (u *UI) running(w http.ResponseWriter, r *http.Request) {
+	audio, wins := []string{}, []string{}
+	if u.Platform != nil {
+		a, ws, _ := u.Platform.RunningApps()
+		if a != nil {
+			audio = a
+		}
+		if ws != nil {
+			wins = ws
+		}
+	}
+	writeJSON(w, 200, map[string]any{"audio": audio, "windows": wins})
 }
 
 // obsInputs: GET /api/obs/inputs → Eingänge (Mikrofon, Desktop-Audio …) für „Eingang stumm“.
