@@ -38,10 +38,11 @@ import (
 	"github.com/extruma/kumiki-deck/internal/sprite"
 	"github.com/extruma/kumiki-deck/internal/twitch"
 	"github.com/extruma/kumiki-deck/internal/update"
+	"github.com/extruma/kumiki-deck/internal/youtube"
 )
 
 // Version der App (per -ldflags "-X main.Version=…" überschreibbar).
-var Version = "0.5.3"
+var Version = "0.5.4"
 
 func main() {
 	if err := run(); err != nil {
@@ -131,17 +132,19 @@ func run() error {
 	obsc := obs.New(log)
 	hac := ha.New(log)
 	twc := twitch.New(log)
+	ytc := youtube.New(log)
 	sprites := &sprite.Cache{Dir: filepath.Join(dir, "assets")}
 	pub := &sender.Publisher{Log: log}
 	dev := &server.Device{Store: store, Log: log}
-	eng := engine.New(engine.Options{Store: store, Platform: plat, OBS: obsc, HA: hac, Twitch: twc, Log: log,
+	eng := engine.New(engine.Options{Store: store, Platform: plat, OBS: obsc, HA: hac, Twitch: twc, YouTube: ytc, Log: log,
 		Notifier: pub, Sprites: sprites, OnRelayed: dev.Seen})
 	dev.Engine = eng
 	pub.SetSource(eng)
 	sub := relay.New(log, eng.HandleRelay)
 	obsc.OnChange(eng.Changed)
 	hac.OnChange(eng.Changed)
-	twc.OnChange(eng.TwitchChanged)
+	twc.OnChange(eng.LiveChanged)
+	ytc.OnChange(eng.LiveChanged)
 	apply := func(c *config.Config) {
 		log.SetSecrets(secrets(c)...)
 		o := c.Integrations.OBS
@@ -150,6 +153,7 @@ func run() error {
 		hac.Configure(h.Enabled, h.URL, h.Token, c.Entities())
 		t := c.Integrations.Twitch
 		twc.Configure(t.ClientID, t.Secret, c.TwitchLogins())
+		ytc.Configure(c.Integrations.YouTube.APIKey, c.YouTubeChannels())
 		sub.Configure(relay.Settings{Enabled: c.Relay.Enabled, Server: c.Relay.Server, Topic: c.Relay.Topic, Token: c.Relay.Token})
 		pub.SetCredential(c.Sender)
 	}
@@ -164,7 +168,7 @@ func run() error {
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() { defer wg.Done(); upd.Run(ctx, func() bool { return !store.Current().General.NoUpdates }) }()
-	for _, f := range []func(context.Context){obsc.Run, hac.Run, twc.Run, eng.Run, sub.Run, pub.Run} {
+	for _, f := range []func(context.Context){obsc.Run, hac.Run, twc.Run, ytc.Run, eng.Run, sub.Run, pub.Run} {
 		wg.Add(1)
 		go func(f func(context.Context)) { defer wg.Done(); f(ctx) }(f)
 	}
@@ -194,7 +198,7 @@ func run() error {
 	}
 
 	// UI-Server (nur 127.0.0.1)
-	ui := &server.UI{Store: store, Engine: eng, Device: dev, OBS: obsc, HA: hac, Twitch: twc, Platform: plat, Log: log,
+	ui := &server.UI{Store: store, Engine: eng, Device: dev, OBS: obsc, HA: hac, Twitch: twc, YouTube: ytc, Platform: plat, Log: log,
 		Fingerprint: fp, Version: Version, ExePath: exe, AssetsDir: filepath.Join(dir, "assets"), Port: cfg.UI.Port,
 		Session: session, Relay: sub, Sender: pub, Sprites: sprites, Update: upd}
 	uiSrv := server.NewUIServer(ui)
@@ -285,5 +289,5 @@ func uiURL(port int, session string) string {
 
 func secrets(c *config.Config) []string {
 	return []string{c.Device.Token, c.Device.KumikiPass, c.Integrations.OBS.Password, c.Integrations.HomeAssistant.Token,
-		c.Integrations.Twitch.Secret, c.Relay.Token, c.Relay.Topic, c.Sender.Secret}
+		c.Integrations.Twitch.Secret, c.Integrations.YouTube.APIKey, c.Relay.Token, c.Relay.Topic, c.Sender.Secret}
 }

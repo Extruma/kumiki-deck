@@ -1,0 +1,45 @@
+# Änderungen
+
+Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
+Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
+
+## 0.5.4 – 2026-12-07
+
+- **YouTube:** Neue Statusquelle „YouTube-Kanal ist live“. Kanal-Link einfügen (youtube.com/@Name),
+  die Taste wird rot, sobald der Kanal live ist, und zeigt mit `{viewers}` im Label die Zuschauerzahl.
+  Ohne Anmeldung über die öffentliche Kanalseite, optional mit eigenem API-Schlüssel (YouTube Data API v3).
+- Tischhalterung als **Konzept** gekennzeichnet (noch nicht gedruckt und getestet).
+- Kontaktadresse kumiki-deck@extruma.de in README, SECURITY.md und bei der Halterung.
+- Releases werden jetzt automatisch von GitHub Actions gebaut (EXE, Widget, Prüfsummen).
+
+## 0.5.3 – 2026-12-07
+
+- **Twitch:** Neue Statusquelle „Twitch-Kanal ist live“ mit Zuschauerzahl (`{viewers}` im Label).
+  Link einfügen genügt; ohne Anmeldung über decapi.me, optional mit eigener Twitch-App (offizielle API).
+  Abfrage alle 60 s, die Tasten am Kumiki aktualisieren sich höchstens einmal pro Minute.
+- Update-Prüfung schaut jetzt in dieses Repository (Extruma/kumiki-deck).
+- README mit Vorschaubildern und Bauanleitung für Windows (PowerShell).
+
+## 0.5.2 – 2026-12-07
+
+Erste Version auf GitHub.
+
+- **Einrichtungsassistent:** IP-Adresse (und ggf. Passwort der Geräteseite) eintragen → die App
+  entsperrt den Kumiki, installiert das Widget, koppelt den Sender, trägt Freigaben und Ton ein,
+  schaltet das Widget ein und testet die Verbindung. Umschaltbar auf manuelle Einrichtung.
+- Name des PCs unter „Lokale Sender“ frei wählbar (Standard: Rechnername).
+- Optionaler Passwortschutz der Einstellungsseite (PBKDF2-SHA256, Sperre nach Fehlversuchen).
+- Sicherheitsprüfung: Geräte-Token nur noch im Header, keine Weiterleitungen zur Geräteseite,
+  Warnung bei Home Assistant über `http://`.
+- Tastendrücke direkt per `kumiki.local_post` (Firmware 0.24.1) – das Internet-Relais (ntfy.sh)
+  ist standardmäßig aus.
+- Hochkant als Standard, Umschalten tauscht Zeilen und Spalten; Statuszeile „Profil | Seite | Uhrzeit“.
+- Microsoft-Store-Apps über „App auswählen …“, OBS-Szenen und -Quellen per Dropdown.
+- Update-Prüfung, App-Symbol für EXE und Tray, Seitenwechsel und Tipps auf ältere Modelle repariert.
+- Widget 0.3.4: Aufbau in kleinen Schritten (kein „Ausführungslimit erreicht“ mehr).
+
+## Vor GitHub (0.1 – 0.4)
+
+Entwicklung ohne öffentliches Repository: erste Tastenseiten (0.1), Relais über ntfy.sh und lokaler
+Sender für Live-Zustände (0.2), Widget mit `local_post` für Firmware 0.24 (0.3), Hochkant-Modus und
+Seitensprünge (0.4).

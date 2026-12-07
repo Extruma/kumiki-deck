@@ -232,12 +232,19 @@
   function onPanel(b) {
     const box = h('div', { class: 'form' });
     const src = b.status || ''; const kind = src.includes(':') ? src.slice(0, src.indexOf(':')) : src; const arg = src.includes(':') ? src.slice(src.indexOf(':') + 1) : '';
-    const kinds = [['', 'Keine (nur Aussehen)'], ['mic.muted', 'Mikrofon stumm'], ['obs.streaming', 'OBS streamt'], ['obs.recording', 'OBS nimmt auf'], ['obs.scene', 'OBS-Szene aktiv'], ['ha.on', 'Home-Assistant-Entität an'], ['twitch.live', 'Twitch-Kanal ist live'], ['toggle', 'Interner Umschalter']];
-    const sel = h('select', { 'aria-label': 'Statusquelle', onchange: (e) => { const v = e.target.value; set(() => { b.status = v === 'obs.scene' ? 'obs.scene:' + (S.scenes[0] || '') : v === 'ha.on' ? 'ha.on:' + ((S.entities[0] || {}).id || '') : v === 'twitch.live' ? 'twitch.live:' : v; if (v === 'twitch.live') twitchDefaults(b); }, null, false); } },
+    const kinds = [['', 'Keine (nur Aussehen)'], ['mic.muted', 'Mikrofon stumm'], ['obs.streaming', 'OBS streamt'], ['obs.recording', 'OBS nimmt auf'], ['obs.scene', 'OBS-Szene aktiv'], ['ha.on', 'Home-Assistant-Entität an'], ['twitch.live', 'Twitch-Kanal ist live'], ['youtube.live', 'YouTube-Kanal ist live'], ['toggle', 'Interner Umschalter']];
+    const sel = h('select', { 'aria-label': 'Statusquelle', onchange: (e) => { const v = e.target.value; set(() => { b.status = v === 'obs.scene' ? 'obs.scene:' + (S.scenes[0] || '') : v === 'ha.on' ? 'ha.on:' + ((S.entities[0] || {}).id || '') : v === 'twitch.live' ? 'twitch.live:' : v === 'youtube.live' ? 'youtube.live:' : v; if (v === 'twitch.live') liveDefaults(b, 'Twitch', '9146FF'); if (v === 'youtube.live') liveDefaults(b, 'YouTube', 'FF0033'); }, null, false); } },
       kinds.map(([v, t]) => h('option', { value: v, selected: v === kind }, t)));
     box.appendChild(KD.field('Statusquelle', sel, 'Woran erkennt die App, dass die Taste „an“ ist?'));
     if (kind === 'obs.scene') box.appendChild(pickOrText('Szene', arg, S.scenes.map((s) => [s, s]), (v) => set(() => { b.status = 'obs.scene:' + v; }, 'st' + b.id), 'OBS ist aus oder nicht verbunden – Name von Hand eintragen.'));
     if (kind === 'ha.on') box.appendChild(pickOrText('Entität', arg, S.entities.map((e) => [e.id, (e.name || e.id) + ' (' + e.id + ')']), (v) => set(() => { b.status = 'ha.on:' + v; }, 'st' + b.id), 'Home Assistant ist aus oder nicht verbunden – Entitäts-ID von Hand eintragen.'));
+    if (kind === 'youtube.live') {
+      const st = ((S.status && S.status.youtube && S.status.youtube.streams) || {})[arg];
+      const inp = h('input', { type: 'text', value: arg, placeholder: 'https://www.youtube.com/@kanalname', spellcheck: 'false', 'aria-label': 'YouTube-Kanal oder Link',
+        onchange: (e) => { const c = ytChannel(e.target.value); if (!c && e.target.value.trim()) { KD.toast('Das ist kein gültiger YouTube-Kanal (Link mit @Name oder /channel/UC…).', 'err'); return; } e.target.value = c; set(() => { b.status = 'youtube.live:' + c; if (c && (!b.style.label || b.style.label === 'YouTube')) b.style.label = c.startsWith('@') ? c.slice(1) : 'YouTube'; }, null, false); } });
+      box.appendChild(KD.field('YouTube-Kanal', inp, 'Kanal-Link einfügen (youtube.com/@Name). ' + (!arg ? '' : !st ? 'Status wird nach dem Speichern abgefragt (alle 60 s).' : st.live ? 'Gerade live: ' + st.viewers + ' Zuschauer.' : 'Gerade offline.') + ' Im Label wird {viewers} durch die Zuschauerzahl ersetzt.'));
+      if (arg && !(b.tap || []).length) box.appendChild(h('button', { type: 'button', class: 'btn ghost', onclick: () => set(() => { b.tap = [{ type: 'url', url: 'https://www.youtube.com/' + (arg.startsWith('@') ? arg : 'channel/' + arg) + '/live' }]; }, null, false) }, KD.ico('plus', 14), 'Beim Tippen den Stream im Browser öffnen'));
+    }
     if (kind === 'twitch.live') {
       const st = ((S.status && S.status.twitch && S.status.twitch.streams) || {})[arg];
       const inp = h('input', { type: 'text', value: arg, placeholder: 'https://www.twitch.tv/kanalname', spellcheck: 'false', 'aria-label': 'Twitch-Kanal oder Link',
@@ -291,12 +298,21 @@
     if (i >= 0) v = v.slice(i + 10).split(/[/?#]/)[0];
     v = v.toLowerCase(); return /^[a-z0-9_]{3,25}$/.test(v) ? v : '';
   }
-  function twitchDefaults(b) {
+  /* YouTube: Link oder Handle → @handle bzw. Kanal-ID (wie youtube.ParseChannel) */
+  function ytChannel(v) {
+    v = String(v || '').trim(); const i = v.toLowerCase().indexOf('youtube.com/');
+    if (i >= 0) { const parts = v.slice(i + 12).split(/[?#]/)[0].replace(/^\/+|\/+$/g, '').split('/'); v = parts[0].startsWith('@') ? parts[0] : parts[0] === 'channel' ? (parts[1] || '') : ''; }
+    try { v = decodeURIComponent(v); } catch (e) { return ''; }
+    if (/^UC[A-Za-z0-9_-]{22}$/.test(v)) return v;
+    if (v && !v.startsWith('@')) v = '@' + v;
+    return /^@[A-Za-z0-9._-]{3,30}$/.test(v) ? v : '';
+  }
+  function liveDefaults(b, name, color) {
     b.on = b.on || {};
     if (!b.on.label) b.on.label = '{viewers}';
-    if (!b.on.bg) b.on.bg = '9146FF';
+    if (!b.on.bg) b.on.bg = color;
     if (!b.style.icon && !b.style.image) b.style.icon = 'live';
-    if (!b.style.label) b.style.label = 'Twitch';
+    if (!b.style.label) b.style.label = name;
   }
   function pickOrText(label, value, opts, onChange, emptyHint) {
     if (opts.length) {

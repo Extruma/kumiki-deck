@@ -49,7 +49,7 @@ Schreiben atomar (temp + rename), vorher Backup `config.json.bak`.
 - `on`: überschreibt Felder von `style`, wenn der Zustand aktiv ist (leere Felder = erben).
 - `status`: Statusquelle, leer = keine. Werte:
   `mic.muted`, `obs.streaming`, `obs.recording`, `obs.scene:<Szenenname>`,
-  `ha.on:<entity_id>` (an, wenn Zustand `on`/`open`/`playing`/`home`), `twitch.live:<kanal>` (an, wenn der Kanal live ist; in `style.label`/`on.label` wird `{viewers}` durch die Zuschauerzahl ersetzt, Abfrage alle 60 s, Zugangsdaten optional unter `integrations.twitch.clientId`/`secret`), `toggle` (interner Umschalter).
+  `ha.on:<entity_id>` (an, wenn Zustand `on`/`open`/`playing`/`home`), `twitch.live:<kanal>` (an, wenn der Kanal live ist; in `style.label`/`on.label` wird `{viewers}` durch die Zuschauerzahl ersetzt, Abfrage alle 60 s, Zugangsdaten optional unter `integrations.twitch.clientId`/`secret`), `youtube.live:<@handle|UC…>` (an, wenn der YouTube-Kanal live ist; `{viewers}` wie bei Twitch; optional `integrations.youtube.apiKey`), `toggle` (interner Umschalter).
 - `mode`: `normal` | `toggle` (abwechselnd `tap` und `tapAlt`; Zustand `on` = zuletzt `tap` ausgeführt).
   `confirm` (bool, optional): kritische Aktion, zweiter Tipp binnen 2 s nötig.
 

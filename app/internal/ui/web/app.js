@@ -363,7 +363,7 @@
     if (src === 'obs.streaming') return !!(st.obs && st.obs.streaming);
     if (src === 'obs.recording') return !!(st.obs && st.obs.recording);
     if (src.startsWith('obs.scene:')) return !!(st.obs && st.obs.scene === src.slice(10));
-    if (src.startsWith('twitch.live:')) { const t = st.twitch && st.twitch.streams && st.twitch.streams[src.slice(12)]; return !!(t && t.live); }
+    if (src.startsWith('twitch.live:') || src.startsWith('youtube.live:')) { const t = liveStream(src); return !!(t && t.live); }
     if (src.startsWith('ha.on:')) { const e = S.entities.find((x) => x.id === src.slice(6)); return !!(e && ['on', 'open', 'playing', 'home'].includes(e.state)); }
     return false;
   }
@@ -399,9 +399,14 @@
   }
   KD.pageBudget = pageBudget;
 
+  function liveStream(src) {
+    const k = src.startsWith('twitch.live:') ? 'twitch' : src.startsWith('youtube.live:') ? 'youtube' : '';
+    const m = k && S.status && S.status[k] && S.status[k].streams;
+    return m ? m[src.slice(src.indexOf(':') + 1)] : null;
+  }
   function viewersText(src) {
-    if (!src.startsWith('twitch.live:')) return '';
-    const t = S.status && S.status.twitch && S.status.twitch.streams && S.status.twitch.streams[src.slice(12)];
+    if (!src.startsWith('twitch.live:') && !src.startsWith('youtube.live:')) return '';
+    const t = liveStream(src);
     if (!t) return S.stateView === 'on' ? '1,2k' : '…';
     if (!t.live) return 'offline';
     const n = t.viewers, f = (x) => String(Math.round(x * 10) / 10).replace('.', ',').replace(/,0$/, '');

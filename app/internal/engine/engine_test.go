@@ -17,6 +17,7 @@ import (
 	"github.com/extruma/kumiki-deck/internal/platform"
 	"github.com/extruma/kumiki-deck/internal/relay"
 	"github.com/extruma/kumiki-deck/internal/twitch"
+	"github.com/extruma/kumiki-deck/internal/youtube"
 )
 
 type clock struct {
@@ -526,7 +527,7 @@ func TestTwitchStatusAndViewers(t *testing.T) {
 	}
 	ft.s["gronkh"] = twitch.Stream{Live: true, Viewers: 4321}
 	seq := e.Seq()
-	e.TwitchChanged()
+	e.LiveChanged()
 	if e.Seq() == seq {
 		t.Fatal("geändertes {viewers}-Label muss das Modell neu laden")
 	}
@@ -535,8 +536,25 @@ func TestTwitchStatusAndViewers(t *testing.T) {
 		t.Fatalf("live: %+v", b)
 	}
 	seq = e.Seq()
-	e.TwitchChanged() // gleiche Zahl → kein Neuladen
+	e.LiveChanged() // gleiche Zahl → kein Neuladen
 	if e.Seq() != seq {
 		t.Fatal("unverändertes Label darf nicht neu laden")
+	}
+}
+
+type fakeYT struct{ s map[string]youtube.Stream }
+
+func (f *fakeYT) Stream(c string) (youtube.Stream, bool) { s, ok := f.s[c]; return s, ok }
+
+func TestYouTubeStatus(t *testing.T) {
+	e, _, _, _ := setup(t, func(c *config.Config) {
+		b := &c.Profiles[0].Pages[0].Buttons[0]
+		b.Status = "youtube.live:@gronkh"
+		b.On.Label = "YT {viewers}"
+	})
+	e.youtube = &fakeYT{s: map[string]youtube.Stream{"@gronkh": {Live: true, Viewers: 870}}}
+	m := decode(t, e.Model())
+	if b := m.Pages[0].B[0]; b.On != 1 || b.Ol != "YT 870" {
+		t.Fatalf("%+v", b)
 	}
 }

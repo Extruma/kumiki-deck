@@ -35,6 +35,7 @@ import (
 	"github.com/extruma/kumiki-deck/internal/twitch"
 	"github.com/extruma/kumiki-deck/internal/ui"
 	"github.com/extruma/kumiki-deck/internal/update"
+	"github.com/extruma/kumiki-deck/internal/youtube"
 )
 
 // MaxAssetSize ist die maximale Größe hochgeladener Bilder.
@@ -81,9 +82,10 @@ type UI struct {
 	Store       *config.Store
 	Engine      *engine.Engine
 	Device      *Device
-	OBS         OBSInfo    // darf nil sein
-	HA          HAInfo     // darf nil sein
-	Twitch      TwitchInfo // darf nil sein
+	OBS         OBSInfo     // darf nil sein
+	HA          HAInfo      // darf nil sein
+	Twitch      TwitchInfo  // darf nil sein
+	YouTube     YouTubeInfo // darf nil sein
 	Platform    platform.Platform
 	Log         *logx.Logger
 	Fingerprint string
@@ -315,6 +317,7 @@ func (u *UI) status(w http.ResponseWriter, r *http.Request) {
 		"obs":           obsSt,
 		"ha":            map[string]bool{"enabled": haEn, "ok": haOK},
 		"twitch":        u.twitchStatus(),
+		"youtube":       u.youtubeStatus(),
 		"mic":           map[string]bool{"muted": es.MicMuted, "supported": es.MicSupported},
 		"activeProfile": es.ActiveProfile,
 		"page":          map[string]any{"profile": es.PageProfile, "index": es.PageIndex},
@@ -800,4 +803,18 @@ func (u *UI) twitchStatus() map[string]any {
 	}
 	active, ok, src := u.Twitch.Status()
 	return map[string]any{"active": active, "ok": ok, "source": src, "streams": u.Twitch.Streams()}
+}
+
+// YouTubeInfo ist der von der UI genutzte Teil des YouTube-Clients.
+type YouTubeInfo interface {
+	Status() (active, ok bool, source string)
+	Streams() map[string]youtube.Stream
+}
+
+func (u *UI) youtubeStatus() map[string]any {
+	if u.YouTube == nil {
+		return map[string]any{"active": false, "streams": map[string]youtube.Stream{}}
+	}
+	active, ok, src := u.YouTube.Status()
+	return map[string]any{"active": active, "ok": ok, "source": src, "streams": u.YouTube.Streams()}
 }

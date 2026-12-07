@@ -1,0 +1,4 @@
+# Ältere Versionen: <version> <commit>. Die aktuelle Version liest das Skript aus
+# app/cmd/kumikideck/main.go und baut sie aus dem jeweils neuesten Stand von main.
+0.5.2 495990b839443bbadb95e801b2bf47d0b2f3c92c
+0.5.3 f695cbb280991104102fa327f60f2bb71ce08a6a

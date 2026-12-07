@@ -26,6 +26,7 @@ import (
 	"github.com/extruma/kumiki-deck/internal/sender"
 	"github.com/extruma/kumiki-deck/internal/sprite"
 	"github.com/extruma/kumiki-deck/internal/twitch"
+	"github.com/extruma/kumiki-deck/internal/youtube"
 )
 
 // Zeitkonstanten (in Tests überschreibbar).
@@ -58,6 +59,11 @@ type Twitch interface {
 	Stream(login string) (twitch.Stream, bool)
 }
 
+// YouTube ist der von der Engine genutzte Teil des YouTube-Clients.
+type YouTube interface {
+	Stream(channel string) (youtube.Stream, bool)
+}
+
 // Notifier nimmt Ereignisse für den lokalen Sender entgegen (sender.Publisher):
 // "st" = Zustand geändert, "rl" = Modell neu laden. Darf nicht blockieren.
 type Notifier interface {
@@ -72,9 +78,10 @@ func (noopNotifier) Notify(string) {}
 type Options struct {
 	Store     *config.Store
 	Platform  platform.Platform
-	OBS       OBS    // darf nil sein
-	HA        HA     // darf nil sein
-	Twitch    Twitch // darf nil sein
+	OBS       OBS     // darf nil sein
+	HA        HA      // darf nil sein
+	Twitch    Twitch  // darf nil sein
+	YouTube   YouTube // darf nil sein
 	Log       *logx.Logger
 	Notifier  Notifier      // darf nil sein
 	Sprites   *sprite.Cache // eigene Bilder; nil = nur Glyphen
@@ -89,6 +96,7 @@ type Engine struct {
 	obs       OBS
 	ha        HA
 	twitch    Twitch
+	youtube   YouTube
 	log       *logx.Logger
 	notifier  Notifier
 	sprites   *sprite.Cache
@@ -141,7 +149,7 @@ func New(o Options) *Engine {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	e := &Engine{
-		store: o.Store, plat: o.Platform, obs: o.OBS, ha: o.HA, twitch: o.Twitch, log: o.Log, notifier: o.Notifier,
+		store: o.Store, plat: o.Platform, obs: o.OBS, ha: o.HA, twitch: o.Twitch, youtube: o.YouTube, log: o.Log, notifier: o.Notifier,
 		sprites: o.Sprites, now: o.Now, onRelayed: o.OnRelayed,
 		http:   &http.Client{Timeout: 5 * time.Second},
 		ctx:    ctx,
@@ -219,10 +227,10 @@ func (e *Engine) Reload() {
 	e.Changed()
 }
 
-// TwitchChanged wird nach jeder Twitch-Abfrage mit Änderung aufgerufen. Ändert sich ein
+// LiveChanged wird nach jeder Twitch- oder YouTube-Abfrage mit Änderung aufgerufen. Ändert sich ein
 // Label mit {viewers}, wird das Modell neu geladen (höchstens einmal je Abfrage, also
 // etwa einmal pro Minute); sonst genügt ein Zustandsereignis (an/aus).
-func (e *Engine) TwitchChanged() {
+func (e *Engine) LiveChanged() {
 	sig := e.twitchLabelSig(e.store.Current())
 	e.mu.Lock()
 	same := sig == e.twitchSig
@@ -241,7 +249,7 @@ func (e *Engine) twitchLabelSig(cfg *config.Config) string {
 		for _, pg := range p.Pages {
 			for i := range pg.Buttons {
 				b := &pg.Buttons[i]
-				if strings.HasPrefix(b.Status, "twitch.live:") && (strings.Contains(b.Style.Label, ViewersTag) || strings.Contains(b.On.Label, ViewersTag)) {
+				if isLiveStatus(b.Status) && (strings.Contains(b.Style.Label, ViewersTag) || strings.Contains(b.On.Label, ViewersTag)) {
 					sb.WriteString(b.Status + "=" + e.viewersText(b.Status) + ";")
 				}
 			}
@@ -253,20 +261,36 @@ func (e *Engine) twitchLabelSig(cfg *config.Config) string {
 // ViewersTag wird in Labels durch die Zuschauerzahl ersetzt.
 const ViewersTag = "{viewers}"
 
-// viewersText liefert die Zuschauerzahl für eine Statusquelle twitch.live:<kanal>.
+func isLiveStatus(s string) bool {
+	return strings.HasPrefix(s, "twitch.live:") || strings.HasPrefix(s, "youtube.live:")
+}
+
+// liveInfo liefert für twitch.live:<kanal> bzw. youtube.live:<kanal> (live, Zuschauer, bekannt).
+func (e *Engine) liveInfo(status string) (live bool, viewers int, known bool) {
+	if l, ok := strings.CutPrefix(status, "twitch.live:"); ok && e.twitch != nil {
+		s, k := e.twitch.Stream(l)
+		return s.Live, s.Viewers, k
+	}
+	if ch, ok := strings.CutPrefix(status, "youtube.live:"); ok && e.youtube != nil {
+		s, k := e.youtube.Stream(ch)
+		return s.Live, s.Viewers, k
+	}
+	return false, 0, false
+}
+
+// viewersText liefert die Zuschauerzahl für eine Live-Statusquelle (Twitch/YouTube).
 func (e *Engine) viewersText(status string) string {
-	login, ok := strings.CutPrefix(status, "twitch.live:")
-	if !ok || e.twitch == nil {
+	if !isLiveStatus(status) {
 		return ""
 	}
-	s, known := e.twitch.Stream(login)
+	live, n, known := e.liveInfo(status)
 	switch {
 	case !known:
 		return "…"
-	case !s.Live:
+	case !live:
 		return "offline"
 	}
-	return twitch.FormatViewers(s.Viewers)
+	return twitch.FormatViewers(n)
 }
 
 // Seq liefert die seq des aktuellen Modells.

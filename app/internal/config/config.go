@@ -70,6 +70,13 @@ type Integrations struct {
 	OBS           OBS           `json:"obs"`
 	HomeAssistant HomeAssistant `json:"homeassistant"`
 	Twitch        Twitch        `json:"twitch"`
+	YouTube       YouTube       `json:"youtube"`
+}
+
+// YouTube: Live-Status von Kanälen über die öffentliche Kanalseite; optional mit eigenem
+// API-Schlüssel (YouTube Data API v3) für genauere Zuschauerzahlen.
+type YouTube struct {
+	APIKey string `json:"apiKey,omitempty"` // geheim
 }
 
 // Twitch: Live-Status von Kanälen. Mit ClientID+Secret über die offizielle Twitch-API
@@ -261,14 +268,19 @@ func (c *Config) Entities() []string {
 	return out
 }
 
+// YouTubeChannels liefert alle in Statusquellen (youtube.live:<kanal>) genutzten Kanäle.
+func (c *Config) YouTubeChannels() []string { return c.statusArgs("youtube.live:") }
+
 // TwitchLogins liefert alle in Statusquellen (twitch.live:<kanal>) genutzten Kanäle, ohne Duplikate.
-func (c *Config) TwitchLogins() []string {
+func (c *Config) TwitchLogins() []string { return c.statusArgs("twitch.live:") }
+
+func (c *Config) statusArgs(prefix string) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, p := range c.Profiles {
 		for _, pg := range p.Pages {
 			for _, b := range pg.Buttons {
-				if l, ok := strings.CutPrefix(b.Status, "twitch.live:"); ok && l != "" && !seen[l] {
+				if l, ok := strings.CutPrefix(b.Status, prefix); ok && l != "" && !seen[l] {
 					seen[l] = true
 					out = append(out, l)
 				}
@@ -313,6 +325,7 @@ func (c *Config) Masked() *Config {
 	mask(&m.Integrations.OBS.Password)
 	mask(&m.Integrations.HomeAssistant.Token)
 	mask(&m.Integrations.Twitch.Secret)
+	mask(&m.Integrations.YouTube.APIKey)
 	mask(&m.Relay.Token)
 	mask(&m.Sender.Secret)
 	return m
@@ -330,6 +343,7 @@ func (c *Config) WithoutSecrets() *Config {
 	m.Integrations.OBS.Password = ""
 	m.Integrations.HomeAssistant.Token = ""
 	m.Integrations.Twitch.Secret = ""
+	m.Integrations.YouTube.APIKey = ""
 	m.Relay.Token = ""
 	m.Relay.Topic = "" // das Topic ist das Passwort des Relais
 	m.Sender = Sender{}
@@ -348,6 +362,7 @@ func (c *Config) Unmask(old *Config) {
 	keep(&c.Integrations.OBS.Password, old.Integrations.OBS.Password)
 	keep(&c.Integrations.HomeAssistant.Token, old.Integrations.HomeAssistant.Token)
 	keep(&c.Integrations.Twitch.Secret, old.Integrations.Twitch.Secret)
+	keep(&c.Integrations.YouTube.APIKey, old.Integrations.YouTube.APIKey)
 	keep(&c.Relay.Token, old.Relay.Token)
 	keep(&c.Sender.Secret, old.Sender.Secret)
 }
@@ -360,6 +375,7 @@ func (c *Config) KeepSecrets(old *Config) {
 	c.Integrations.OBS.Password = old.Integrations.OBS.Password
 	c.Integrations.HomeAssistant.Token = old.Integrations.HomeAssistant.Token
 	c.Integrations.Twitch.Secret = old.Integrations.Twitch.Secret
+	c.Integrations.YouTube.APIKey = old.Integrations.YouTube.APIKey
 	c.Relay.Token = old.Relay.Token
 	if c.Relay.Topic == "" {
 		c.Relay.Topic = old.Relay.Topic

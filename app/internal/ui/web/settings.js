@@ -4,7 +4,7 @@
   'use strict';
   const KD = window.KD, h = KD.h, S = KD.S;
 
-  const SECTIONS = [['pair', 'Kumiki koppeln', 'link'], ['widget', 'Widget-Update', 'refresh'], ['general', 'Allgemein & Theme', 'gear'], ['obs', 'OBS Studio', 'live'], ['ha', 'Home Assistant', 'home'], ['twitch', 'Twitch', 'live'], ['data', 'Export & Import', 'download'], ['log', 'Protokoll', 'text']];
+  const SECTIONS = [['pair', 'Kumiki koppeln', 'link'], ['widget', 'Widget-Update', 'refresh'], ['general', 'Allgemein & Theme', 'gear'], ['obs', 'OBS Studio', 'live'], ['ha', 'Home Assistant', 'home'], ['twitch', 'Twitch', 'live'], ['youtube', 'YouTube', 'play'], ['data', 'Export & Import', 'download'], ['log', 'Protokoll', 'text']];
 
   let GEN = 0;
   KD.openSettings = function (start) {
@@ -17,7 +17,7 @@
       KD.clear(nav);
       SECTIONS.forEach(([sid, name, ic]) => nav.appendChild(h('button', { type: 'button', class: sid === cur ? 'on' : '', 'aria-current': sid === cur ? 'page' : null, onclick: () => show(sid) }, KD.ico(ic, 16), name)));
       KD.clear(content);
-      ({ pair: pairView, widget: widgetView, general: generalView, obs: obsView, ha: haView, twitch: twitchView, data: dataView, log: logView })[cur](content, () => timer, (t) => { timer = t; });
+      ({ pair: pairView, widget: widgetView, general: generalView, obs: obsView, ha: haView, twitch: twitchView, youtube: youtubeView, data: dataView, log: logView })[cur](content, () => timer, (t) => { timer = t; });
     };
     show(cur);
     KD.modal({ title: 'Einstellungen', body, wide: true, onClose: () => clearInterval(timer),
@@ -334,6 +334,15 @@
     box.appendChild(secretField('Client-Secret (optional)', o.secret, (v) => KD.mutate(() => { o.secret = v.trim(); }, { soft: true, key: 'tw-sec' })));
     const st = S.status && S.status.twitch;
     box.appendChild(h('div', { class: 'note', role: 'note' }, KD.ico('info', 16), h('span', null, 'Status: ' + (!st || !st.active ? 'keine Taste nutzt Twitch' : (st.ok ? 'abgefragt über ' : 'Fehler bei ') + st.source + ' (' + Object.keys(st.streams || {}).length + ' Kanäle, alle 60 s)') + '. Änderungen greifen nach dem Speichern.')));
+  }
+
+  function youtubeView(box) {
+    const ig = S.cfg.integrations; if (!ig.youtube) ig.youtube = {}; const o = ig.youtube;
+    sect('YouTube', 'Tasten können anzeigen, ob ein YouTube-Kanal live ist und wie viele Zuschauer zusehen: bei einer Taste unter „Zustand“ die Statusquelle „YouTube-Kanal ist live“ wählen und den Kanal-Link (youtube.com/@Name) einfügen.').forEach((n) => n && box.appendChild(n));
+    box.appendChild(h('div', { class: 'note', role: 'note' }, KD.ico('info', 16), h('span', null, 'Die App liest dafür alle 60 s die öffentliche Live-Seite des Kanals (bis 20 Kanäle). Optional: Mit einem eigenen API-Schlüssel (Google Cloud Console → „YouTube Data API v3“ aktivieren → Anmeldedaten → API-Schlüssel) kommt die Zuschauerzahl direkt aus der offiziellen API (1 Quota-Einheit je Abfrage).')));
+    box.appendChild(secretField('API-Schlüssel (optional)', o.apiKey, (v) => KD.mutate(() => { o.apiKey = v.trim(); }, { soft: true, key: 'yt-key' })));
+    const st = S.status && S.status.youtube;
+    box.appendChild(h('div', { class: 'note', role: 'note' }, KD.ico('info', 16), h('span', null, 'Status: ' + (!st || !st.active ? 'keine Taste nutzt YouTube' : (st.ok ? 'abgefragt über ' : 'Fehler bei ') + st.source + ' (' + Object.keys(st.streams || {}).length + ' Kanäle, alle 60 s)') + '. Änderungen greifen nach dem Speichern.')));
   }
 
   /* ----- Export / Import ----- */

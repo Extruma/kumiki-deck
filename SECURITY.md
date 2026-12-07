@@ -16,6 +16,7 @@ kann. Dieses Dokument beschreibt, was geschützt ist, wie, und wo die Grenzen li
 | App → OBS | WebSocket, meist `127.0.0.1` | Passwort-Challenge von obs-websocket 5 |
 | App → Home Assistant | HTTP(S) | Bearer-Token; die App warnt bei `http://` zu einem anderen Rechner |
 | App → Twitch (Live-Status) | HTTPS | ohne Zugangsdaten über decapi.me (nur Kanalname wird übertragen), sonst offizielle Twitch-API mit eigener Client-ID/Secret (Secret wird wie alle Geheimnisse maskiert) |
+| App → YouTube (Live-Status) | HTTPS | liest die öffentliche Seite youtube.com/<kanal>/live (nur Kanalname wird übertragen); optional eigener API-Schlüssel (maskiert) |
 | App → Update-Prüfung | HTTPS | liest nur eine Versionsangabe, lädt nichts herunter |
 
 ## PC-App
@@ -71,4 +72,5 @@ kann. Dieses Dokument beschreibt, was geschützt ist, wie, und wo die Grenzen li
 
 ## Sicherheitslücke melden
 
-Bitte nicht öffentlich als Issue, sondern per E-Mail an Extruma (Kontakt auf extruma.de).
+Bitte nicht öffentlich als Issue, sondern per E-Mail an
+[kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de).

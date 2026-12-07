@@ -1,4 +1,9 @@
-# Kumiki Deck – Tischhalterung „Bügel“ v0.3 (Prototyp)
+# Kumiki Deck – Tischhalterung „Bügel“ v0.3 (Konzept)
+
+> **Hinweis:** Das ist ein **Konzept**. Die Halterung wurde konstruiert, aber noch **nicht gedruckt und
+> nicht am echten Kumiki ausprobiert**. Maße, Toleranzen, Rastung und Kabelführung können sich nach dem
+> ersten Testdruck noch ändern. Wer sie trotzdem druckt: Rückmeldungen, Fotos und Änderungsvorschläge
+> gerne an [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de).
 
 Parametrisches OpenSCAD-Modell: `kumiki_deck_halterung_v03.scad` (OpenSCAD 2021.01).
 Parameter `part` wählt das Teil, `variant` = `normal` | `slim`, `angle` nur für die Vorschau.

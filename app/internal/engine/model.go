@@ -187,11 +187,9 @@ func (e *Engine) isOn(s snapshot, key string, b *config.Button) bool {
 			on, _ := e.ha.OnState(strings.TrimPrefix(b.Status, "ha.on:"))
 			return on
 		}
-	case strings.HasPrefix(b.Status, "twitch.live:"):
-		if e.twitch != nil {
-			st, _ := e.twitch.Stream(strings.TrimPrefix(b.Status, "twitch.live:"))
-			return st.Live
-		}
+	case isLiveStatus(b.Status):
+		live, _, _ := e.liveInfo(b.Status)
+		return live
 	case b.Status == "toggle", b.Status == "" && b.Mode == "toggle":
 		return e.toggles[key]
 	}

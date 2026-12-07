@@ -248,12 +248,17 @@ func validateStatus(path, s string) error {
 		return nil
 	case strings.HasPrefix(s, "twitch.live:") && TwitchLogin.MatchString(s[len("twitch.live:"):]):
 		return nil
+	case strings.HasPrefix(s, "youtube.live:") && youTubeChannel.MatchString(s[len("youtube.live:"):]):
+		return nil
 	}
 	return verr(path, "Statusquelle %q ist unbekannt", s)
 }
 
 // TwitchLogin ist ein gültiger Twitch-Kanalname (klein, 3–25 Zeichen).
 var TwitchLogin = regexp.MustCompile(`^[a-z0-9_]{3,25}$`)
+
+// youTubeChannel: @handle oder Kanal-ID (wie youtube.Valid).
+var youTubeChannel = regexp.MustCompile(`^(@[A-Za-z0-9._-]{3,30}|UC[A-Za-z0-9_-]{22})$`)
 
 func oneOf(s string, list ...string) bool {
 	for _, x := range list {
