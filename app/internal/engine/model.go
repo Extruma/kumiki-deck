@@ -64,6 +64,9 @@ type ModelBtn struct {
 	Oi  string `json:"oi"`
 	Obg string `json:"obg"`
 	Ofg string `json:"ofg"`
+	U   string `json:"u,omitempty"`  // zweite Zeile (nur ohne Symbol)
+	Ou  string `json:"ou,omitempty"` // zweite Zeile im Zustand „an“
+	Sp  int    `json:"sp,omitempty"` // Laufschrift-Tempo (Pixel/Sekunde), 0 = kürzen
 }
 
 // Truncate kürzt s runen-sicher auf max Zeichen.
@@ -73,6 +76,13 @@ func Truncate(s string, max int) string {
 		return s
 	}
 	return string(r[:max])
+}
+
+func join(a, b string) string {
+	if a != "" && b != "" {
+		return a + " | " + b
+	}
+	return a + b
 }
 
 func b2i(b bool) int {
@@ -282,9 +292,13 @@ func (e *Engine) build(withBudget bool) Model {
 	e.mu.Unlock()
 
 	defFG := color(cfg.Theme.FG, "FFFFFF")
+	long := false // dynamische Labels und Laufschrift dürfen länger sein
 	label := func(l, status string) string {
-		if hasTag(l) { // dynamische Labels dürfen länger sein (breite Tasten zeigen mehr)
-			return Truncate(e.dynLabel(l, status), 32)
+		if hasTag(l) {
+			return Truncate(e.dynLabel(l, status), 40)
+		}
+		if long {
+			return Truncate(l, 40)
 		}
 		return Truncate(l, 12)
 	}
@@ -303,9 +317,21 @@ func (e *Engine) build(withBudget bool) Model {
 				Bg: color(b.Style.BG, "3A3A44"), Fg: fg,
 				On: b2i(ons[btnKey(p.ID, pg.ID, b.ID)]),
 			}
+			hide := b.Style.HideIcon
+			long = b.Style.Scroll > 0
 			if b.Style.ShowLabel {
-				mb.L = label(b.Style.Label, b.Status)
-				mb.Ol = label(b.On.Label, b.Status)
+				l, l2 := b.Style.Label, b.Style.Label2
+				ol, ol2 := b.On.Label, b.On.Label2
+				if !hide { // mit Symbol nur eine Zeile: „Label | Zeile 2“
+					l, ol, l2, ol2 = join(l, l2), join(ol, ol2), "", ""
+				}
+				mb.L, mb.U = label(l, b.Status), label(l2, b.Status)
+				mb.Ol, mb.Ou = label(ol, b.Status), label(ol2, b.Status)
+				mb.Sp = max(0, min(b.Style.Scroll, 200))
+			}
+			if hide {
+				mp.B = append(mp.B, mb)
+				continue
 			}
 			mb.I = e.iconKey(b.Style.Icon, b.Style.Image, fg, m.Icons)
 			if b.On.BG != "" {

@@ -39,6 +39,7 @@ Konzept für eine Halterung von Extruma.
   eigenem Aussehen im Zustand **„an“** (z. B. Mikro stumm = rot)
 - **Profile wechseln automatisch** je nach Programm im Vordergrund (z. B. OBS, Spiel, Teams)
 - Statuszeile am Kumiki: Profil | Seite, Uhrzeit, LIVE/REC und Meldungen
+- **Laufschrift** für lange Texte (Tempo pro Taste einstellbar), Symbol ausblendbar, 2. Zeile ohne Symbol
 - Bestätigung per zweitem Tipp für wichtige Tasten (z. B. Stream starten)
 - Umschalt-Tasten: abwechselnd Aktion und Gegenaktion
 
@@ -60,7 +61,7 @@ Mehrere Aktionen pro Taste laufen nacheinander (Makros).
 | Mikrofon | stumm / an |
 | OBS | streamt, nimmt auf, Szene aktiv |
 | Home Assistant | Entität an/aus (Licht, Schalter, Tür …) |
-| **Spotify** | läuft gerade etwas – mit `{song}` („Künstler - Titel“), `{title}` oder `{artist}` im Label |
+| **Spotify** | läuft gerade etwas – Standard `{artist} | {title}` als Laufschrift; wahlweise zwei Zeilen, ohne Künstler oder ohne Symbol |
 | **Twitch** | Kanal live – mit `{viewers}` die Zuschauerzahl (Link einfügen genügt) |
 | **YouTube** | Kanal live – mit `{viewers}` die Zuschauerzahl |
 

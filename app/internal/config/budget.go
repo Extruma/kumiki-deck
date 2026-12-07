@@ -37,6 +37,9 @@ func (b *Button) HasIcon() bool {
 		_, ok := sprite.Glyph(icon, "")
 		return ok
 	}
+	if b.Style.HideIcon {
+		return false
+	}
 	return known(b.Style.Icon, b.Style.Image) || known(b.On.Icon, b.On.Image)
 }
 
@@ -62,6 +65,10 @@ func PageBudget(pg *Page) Budget {
 		}
 		if lb {
 			full++
+			if !ic && (b.Style.Label2 != "" || b.On.Label2 != "") {
+				full++ // zweite Zeile
+				reduced++
+			}
 		}
 		if ic || lb {
 			reduced++

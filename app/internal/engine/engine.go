@@ -251,7 +251,7 @@ func (e *Engine) twitchLabelSig(cfg *config.Config) string {
 		for _, pg := range p.Pages {
 			for i := range pg.Buttons {
 				b := &pg.Buttons[i]
-				for _, l := range []string{b.Style.Label, b.On.Label} {
+				for _, l := range []string{b.Style.Label, b.On.Label, b.Style.Label2, b.On.Label2} {
 					if hasTag(l) {
 						sb.WriteString(b.ID + "=" + e.dynLabel(l, b.Status) + ";")
 					}

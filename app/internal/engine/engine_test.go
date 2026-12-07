@@ -590,3 +590,25 @@ func TestSpotifySong(t *testing.T) {
 		t.Fatalf("pausiert: %+v", b)
 	}
 }
+
+func TestHideIconTwoLinesScroll(t *testing.T) {
+	e, pf, _, _ := setup(t, func(c *config.Config) {
+		b := &c.Profiles[0].Pages[0].Buttons[0]
+		b.Status = "spotify.playing"
+		b.Style.HideIcon = true
+		b.Style.Scroll = 40
+		b.On.Label, b.On.Label2 = "{artist}", "{title}"
+		b2 := &c.Profiles[0].Pages[0].Buttons[1]
+		b2.Style.Label, b2.Style.Label2 = "A", "B" // mit Symbol → eine Zeile
+	})
+	pf.SetSong("Daft Punk - One More Time")
+	e.poll(context.Background())
+	m := decode(t, e.Model())
+	b := m.Pages[0].B[0]
+	if b.I != "" || b.Oi != "" || b.Ol != "Daft Punk" || b.Ou != "One More Time" || b.Sp != 40 {
+		t.Fatalf("%+v", b)
+	}
+	if b2 := m.Pages[0].B[1]; b2.L != "A | B" || b2.U != "" {
+		t.Fatalf("%+v", b2)
+	}
+}

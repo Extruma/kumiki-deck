@@ -129,6 +129,10 @@ local function check_scene(sc)
       local w, h = ulen(it.text) * 6 * it.size, 8 * it.size
       ck(it.x >= 0 and it.y >= 0 and it.x + w <= W and it.y + h <= H, "Text innerhalb 480x320: '" .. it.text .. "' x=" .. it.x .. " w=" .. w)
       if it.y >= 30 then boxes[#boxes + 1] = { x = it.x, y = it.y, w = ulen(it.text) * 13 * it.size // 2, h = h, what = "Text " .. it.text } end
+    elseif ty == "ticker" then
+      ck(type(it.text) == "string" and it.text ~= "" and it.size == 2, "Ticker Text/Groesse")
+      ck(isint(it.w) and it.w > 0 and it.x + it.w <= W and isint(it.speed) and it.speed > 0, "Ticker Breite/Tempo")
+      if it.y >= 30 then boxes[#boxes + 1] = { x = it.x, y = it.y, w = it.w, h = 16, what = "Ticker " .. it.text } end
     elseif ty == "sprite" then
       ck(isint(it.scale) and it.scale >= 1, "sprite scale ganzzahlig")
       local pal = it.palette
@@ -698,6 +702,28 @@ do
   guard("on_tap", cs[1].x, cs[1].y, nil)
   ck(calls.requests[#calls.requests] and calls.requests[#calls.requests].body:find("|0|1|", 1, true), "hochkant: Tipp trifft Zelle 1")
   snap("13-hochkant")
+end
+
+section("14 Laufschrift und zweite Zeile")
+do
+  local P = modelA(7); P.hk = 1
+  P.pages = { { n = "Musik", r = 5, c = 2, b = {
+    { n = 1, x = 0, y = 0, w = 2, h = 1, l = "Daft Punk | One More Time (Radio Edit)", i = "", bg = "1DB954", fg = "FFFFFF", on = 0, sp = 40 },
+    { n = 3, x = 0, y = 1, w = 2, h = 1, l = "Daft Punk", u = "One More Time", i = "", bg = "1DB954", fg = "FFFFFF", on = 0, sp = 40 },
+    { n = 5, x = 0, y = 2, w = 1, h = 1, l = "Sehr langer Text ohne Tempo", i = "", bg = "3A3A44", fg = "FFFFFF", on = 0 },
+  } } }
+  boot(P, "ticker")
+  local tk, tx = {}, {}
+  for _, it in ipairs(lastScene.items) do
+    if it.type == "ticker" then tk[#tk + 1] = it.text end
+    if it.type == "text" and it.y >= 30 then tx[#tx + 1] = it.text end
+  end
+  ck(tk[1] == "Daft Punk | One More Time (Radio Edit)", "zu langer Text laeuft als Ticker: " .. tostring(tk[1]))
+  local two = 0
+  for _, t in ipairs(tx) do if t == "Daft Punk" or t == "One More Time" then two = two + 1 end end
+  ck(two == 2, "zweite Zeile gezeichnet (" .. table.concat(tx, ", ") .. ")")
+  ck(#tk == 1, "ohne Tempo kein Ticker (" .. #tk .. ")")
+  snap("14-laufschrift")
 end
 
 -- Optional: echtes Modell aus der PC-App (KD_MODEL=<datei>) – prüft den Vertrag App ⇄ Widget

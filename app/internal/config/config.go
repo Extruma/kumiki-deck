@@ -159,6 +159,9 @@ type Style struct {
 	Bold      bool   `json:"bold"`
 	Border    string `json:"border"`
 	ShowLabel bool   `json:"showLabel"`
+	HideIcon  bool   `json:"hideIcon,omitempty"` // Symbol ausblenden (nur Text)
+	Label2    string `json:"label2,omitempty"`   // zweite Zeile (nur ohne Symbol; mit Symbol: „Label | Zeile 2“)
+	Scroll    int    `json:"scroll,omitempty"`   // Laufschrift in Pixel/Sekunde, wenn der Text nicht passt (0 = kürzen)
 }
 
 // UnmarshalJSON setzt showLabel standardmäßig auf true, wenn das Feld fehlt.
@@ -174,11 +177,12 @@ func (s *Style) UnmarshalJSON(b []byte) error {
 
 // OnStyle überschreibt Style im Zustand „an“ (leere Felder = erben).
 type OnStyle struct {
-	Label string `json:"label"`
-	Icon  string `json:"icon"`
-	BG    string `json:"bg"`
-	FG    string `json:"fg"`
-	Image string `json:"image"`
+	Label  string `json:"label"`
+	Label2 string `json:"label2,omitempty"`
+	Icon   string `json:"icon"`
+	BG     string `json:"bg"`
+	FG     string `json:"fg"`
+	Image  string `json:"image"`
 }
 
 // Action ist ein Eintrag in tap/tapAlt. Welche Felder gelten, hängt von Type ab.

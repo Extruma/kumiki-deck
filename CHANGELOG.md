@@ -3,6 +3,18 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.5.8 – 2026-12-07
+
+- **Laufschrift:** Passt ein Text nicht in die Taste, läuft er in großer Schrift durch – Tempo pro
+  Taste einstellbar (*Aussehen → Laufschrift*, 0 = aus). Labels dürfen dafür bis 40 Zeichen lang sein.
+- **Symbol ausblenden:** *Aussehen → Symbol anzeigen*. Ohne Symbol gibt es eine **2. Zeile**
+  (z. B. oben Künstler, unten Titel).
+- **Spotify-Taste:** Anzeige „Eine Zeile“ oder „Zwei Zeilen“, Schalter „Künstler anzeigen“ und
+  „Musiksymbol anzeigen“. Standard ist jetzt `{artist} | {title}` mit Laufschrift (40 px/s).
+- **Vorschau „Gerät“ zeichnet wie der Kumiki:** gleiche Schriftgrößen (Pixelschrift-Raster),
+  Symbol neben dem Label bei breiten Tasten, zwei Zeilen, Laufschrift.
+- Widget 0.3.7 – nach dem Update *Einstellungen → Updates → Widget aktualisieren*.
+
 ## 0.5.7 – 2026-12-07
 
 - **Spotify:** Neue Statusquelle „Spotify spielt“. Im Label zeigen `{song}` („Künstler - Titel“),
