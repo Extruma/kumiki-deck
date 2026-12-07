@@ -101,10 +101,29 @@
   function copySel() { const b = selBtn(); if (!b) return; S.clip = KD.clone(b); KD.toast('Taste kopiert'); updateHeaderState(); KD.renderInspector(); }
   function pasteBtn() {
     if (!S.clip) return;
-    const spot = freeSpot(page(), S.clip.rowSpan, S.clip.colSpan);
-    if (!spot) { KD.toast('Kein freier Platz für diese Taste auf der Seite.', 'err'); return; }
-    KD.mutate(() => { const b = KD.clone(S.clip); b.id = KD.uid('b', page().buttons.map((x) => x.id)); b.row = spot[0]; b.col = spot[1]; page().buttons.push(b); S.sel = b.id; });
-    KD.toast('Taste eingefügt');
+    const pg = page(), tgt = selBtn();
+    if (tgt) {
+      /* In die gewählte Taste einfügen (z. B. eine gerade per Klick angelegte leere Taste):
+         Position bleibt, Inhalt und – wenn Platz ist – Größe kommen aus der Zwischenablage. */
+      const fits = (rs, cs) => tgt.row + rs <= pg.rows && tgt.col + cs <= pg.cols && !pg.buttons.some((o) => o !== tgt &&
+        o.row < tgt.row + rs && tgt.row < o.row + o.rowSpan && o.col < tgt.col + cs && tgt.col < o.col + o.colSpan);
+      const blank = (!tgt.style.label || tgt.style.label === 'Neu') && !tgt.style.icon && !tgt.style.image && !(tgt.tap || []).length;
+      KD.mutate(() => {
+        const keep = { id: tgt.id, row: tgt.row, col: tgt.col, rowSpan: tgt.rowSpan, colSpan: tgt.colSpan };
+        const c = KD.clone(S.clip);
+        Object.keys(tgt).forEach((k) => delete tgt[k]);
+        Object.assign(tgt, c, keep);
+        if (fits(c.rowSpan, c.colSpan)) { tgt.rowSpan = c.rowSpan; tgt.colSpan = c.colSpan; }
+        S.sel = tgt.id;
+      });
+      KD.toast(blank ? 'Taste eingefügt' : 'In die gewählte Taste eingefügt – Rückgängig mit Strg+Z', 'ok');
+      return;
+    }
+    let spot = freeSpot(pg, S.clip.rowSpan, S.clip.colSpan), one = false;
+    if (!spot) { spot = freeSpot(pg, 1, 1); one = true; }
+    if (!spot) { KD.toast('Kein freier Platz auf der Seite – wähle eine Taste aus, um sie zu ersetzen.', 'err'); return; }
+    KD.mutate(() => { const b = KD.clone(S.clip); b.id = KD.uid('b', pg.buttons.map((x) => x.id)); b.row = spot[0]; b.col = spot[1]; if (one) { b.rowSpan = 1; b.colSpan = 1; } pg.buttons.push(b); S.sel = b.id; });
+    KD.toast('Taste eingefügt', 'ok');
   }
   KD.copySel = copySel; KD.pasteBtn = pasteBtn; KD.deleteSel = deleteSel;
 

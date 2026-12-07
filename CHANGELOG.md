@@ -3,6 +3,13 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.6.2 – 2026-12-07
+
+- **Einfügen verbessert:** Ist eine Taste ausgewählt – z. B. eine gerade per Klick auf ein leeres Feld
+  angelegte –, landet der kopierte Inhalt in dieser Taste (Position bleibt, Größe wird übernommen, wenn
+  Platz ist). Ohne Auswahl kommt die Taste ins erste freie Feld; passt sie nicht in voller Größe, als 1×1.
+  Ersetzen einer belegten Taste lässt sich mit Strg+Z rückgängig machen.
+
 ## 0.6.1 – 2026-12-07
 
 - Aktion „Lautstärke“: Das Feld „Programm“ schlägt laufende Programme vor – zuerst die, die gerade Ton
