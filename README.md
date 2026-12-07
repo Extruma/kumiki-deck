@@ -15,9 +15,8 @@ Alles läuft **lokal im Heimnetz** – ohne Cloud und ohne Konto. Tastendrücke 
 </p>
 <p align="center"><sub>Vorschau aus der App: dieselbe Seite hochkant (Standard) und quer (mit Halterung), Tasten im Zustand „an“.</sub></p>
 
-Kumiki ist ein Projekt von Kevin Chromik. Dieses Repository enthält keinen Kumiki-Code und keine
-Kumiki-Modelle, sondern nur ein Widget für die offizielle Widget-Schnittstelle und die PC-App von
-Extruma.
+Kumiki ist ein Projekt von Kevin Chromik. Kumiki Deck ist ein unabhängiges Projekt von Extruma und kein
+offizielles Kumiki-Produkt (siehe [Kumiki und Lizenz](#kumiki-und-lizenz)).
 
 **Kontakt:** Änderungsvorschläge, Wünsche oder Fehler gerne an
 [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de).
@@ -162,6 +161,18 @@ Versionsinfo stecken in `app/cmd/kumikideck/rsrc_windows_amd64.syso` (Quelle: `a
 ## Kontakt
 
 Fragen, Änderungsvorschläge und Wünsche: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
+
+## Kumiki und Lizenz
+
+- **Kumiki Deck ist ein unabhängiges Projekt** von Extruma und kein offizielles Kumiki-Produkt. „Kumiki“
+  ist ein Projekt von Kevin Chromik ([kumiki.xyz](https://kumiki.xyz)).
+- Dieses Repository enthält **keinen Kumiki-Code, keine Kumiki-Firmware, keine Kumiki-Druckmodelle und
+  keine Kumiki-Grafiken** – nur ein eigenes Widget für die offizielle Widget-Schnittstelle und die PC-App.
+  Eigene Widgets dürfen laut Kumiki-Projektlizenz entwickelt und unter eigener Lizenz veröffentlicht werden.
+- Für Kumiki selbst (Firmware, Software, Druckmodelle, Anleitungen, Design) gilt ausschließlich die
+  [Kumiki-Projektlizenz](https://kumiki.xyz/lizenz/). Kumiki Deck erweitert diese Rechte nicht – insbesondere
+  ist der Verkauf von Kumiki-Geräten, -Teilen oder -Dateien nur mit Erlaubnis von Kevin Chromik möglich.
+- Die folgende Lizenz gilt nur für die Inhalte dieses Repositorys.
 
 ## Lizenz
 

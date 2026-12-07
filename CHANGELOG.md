@@ -5,6 +5,7 @@ Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-de
 
 ## 0.5.9 – 2026-12-07
 
+- README: Abschnitt „Kumiki und Lizenz“ (unabhängiges Projekt, Verweis auf die Kumiki-Projektlizenz).
 - Das Konzept der Tischhalterung liegt nicht mehr im öffentlichen Repository.
 
 - **Neue Lizenz: MIT mit „Commons Clause“.** Kostenlos nutzbar – auch in Unternehmen –, anpassbar und
