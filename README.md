@@ -8,6 +8,13 @@ Textbausteine, Seitenwechsel und Mehrfach-Aktionen.
 Alles läuft **lokal im Heimnetz** – ohne Cloud und ohne Konto. Tastendrücke gehen per
 `kumiki.local_post` (Kumiki-Firmware ab 0.24) verschlüsselt direkt an den PC.
 
+<p align="center">
+  <img src="docs/bilder/geraet-hochkant.png" alt="Kumiki Deck hochkant: Mikro, Kamera, Live, Pause, Aufnahme, Musik, Chat und eine Twitch-Taste mit Zuschauerzahl" height="380">
+  &nbsp;&nbsp;
+  <img src="docs/bilder/geraet-quer.png" alt="Dieselbe Seite quer für die Halterung" height="380">
+</p>
+<p align="center"><sub>Vorschau aus der App: dieselbe Seite hochkant (Standard) und quer (mit Halterung), Tasten im Zustand „an“.</sub></p>
+
 Kumiki ist ein Projekt von Kevin Chromik. Dieses Repository enthält keinen Kumiki-Code und keine
 Kumiki-Modelle, sondern nur ein Widget für die offizielle Widget-Schnittstelle, die PC-App und eine
 Halterung von Extruma.
@@ -30,6 +37,24 @@ Halterung von Extruma.
 - Twitch: Taste zeigt, ob ein Kanal live ist, und die Zuschauerzahl (Link einfügen, fertig)
 - Einrichtungsassistent: IP eingeben, fertig (Widget, Sender, Freigaben, Test)
 - Optionaler Passwortschutz der Einstellungsseite, Update-Prüfung, Tray-Symbol, Autostart
+
+## So sieht es aus
+
+**Tasten gestalten** – Seiten links, Live-Vorschau in der Mitte (genau so, wie der Kumiki sie zeichnet),
+Einstellungen der gewählten Taste rechts. „Zustand: An“ zeigt, wie die Tasten aussehen, wenn z. B. das
+Mikro stumm ist oder OBS streamt.
+
+![Hauptansicht der App mit Gerätevorschau](docs/bilder/ui-uebersicht.png)
+
+**Twitch-Taste** – Link einfügen, fertig: Die Taste wird lila, sobald der Kanal live ist, und zeigt die
+Zuschauerzahl (`{viewers}` im Label).
+
+![Twitch-Statusquelle im Tasten-Editor](docs/bilder/ui-twitch.png)
+
+**Einrichtung** – IP-Adresse des Kumiki eintragen, auf „Einrichten“ klicken. Die App installiert das
+Widget, koppelt sich, trägt die Freigaben ein und testet die Verbindung.
+
+![Einrichtungsassistent](docs/bilder/ui-einrichtung.png)
 
 ## Installation
 

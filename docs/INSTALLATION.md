@@ -26,6 +26,8 @@ keine Installation.
 | Passwort | nur wenn die Geräteseite des Kumiki gesperrt ist |
 | Name dieses Geräts | so erscheint der PC am Kumiki unter „Lokale Sender“ (Standard: Rechnername) |
 
+![Einrichtungsassistent](bilder/ui-einrichtung.png)
+
 Auf **Einrichten** klicken. Die App zeigt jeden Schritt an:
 
 1. Kumiki erreichen
