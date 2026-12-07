@@ -13,12 +13,13 @@ import (
 // Grenzen einer Canvas-Szene (PROTOCOL.md §0/§3).
 const (
 	MaxSceneEntries = 32
+	StatusEntries   = 4 // Statuszeile: Punkt, „PC“, Profil | Seite, Uhrzeit
 	MaxScenePixels  = 4096
 	SpritePixels    = sprite.Size * sprite.Size
 )
 
 // Budget beschreibt, was eine Seite auf dem Kumiki braucht. Entries/Pixels gelten für
-// die volle Darstellung (Rechteck + Symbol + Label je Taste, plus 1 Eintrag Statuszeile);
+// die volle Darstellung (Rechteck + Symbol + Label je Taste, plus 4 Einträge Statuszeile);
 // Mode ist die Darstellung, die passt: "voll", "symbol" (Label entfällt bei Tasten mit
 // Symbol) oder "label" (zusätzlich entfällt das Symbol bei Tasten mit Label).
 type Budget struct {
@@ -46,7 +47,7 @@ func (b *Button) HasLabel() bool {
 
 // PageBudget berechnet das Seitenbudget.
 func PageBudget(pg *Page) Budget {
-	full, reduced, pxFull, pxLabel := 1, 1, 0, 0
+	full, reduced, pxFull, pxLabel := StatusEntries, StatusEntries, 0, 0
 	for i := range pg.Buttons {
 		b := &pg.Buttons[i]
 		ic, lb := b.HasIcon(), b.HasLabel()

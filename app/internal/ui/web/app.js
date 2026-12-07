@@ -382,10 +382,10 @@
     return null;
   }
   const svgOnly = (b, on) => { const o = b.on || {}; const img = (on && o.image) || (on && o.icon ? '' : b.style.image) || ''; return !!img && KD.isSvg(img); };
-  /* Seitenbudget (PROTOCOL.md §3): Statuszeile 1 + je Taste Rechteck + Symbol + Label <= 32 Einträge, <= 4096 Sprite-Pixel. */
+  /* Seitenbudget (PROTOCOL.md §3): Statuszeile 4 + je Taste Rechteck + Symbol + Label <= 32 Einträge, <= 4096 Sprite-Pixel. */
   function localBudget(pg) {
     const t = (pg.buttons || []).map((b) => ({ sym: !!deviceSymbol(b, false), lab: b.style.showLabel !== false && !!(b.style.label || '').trim() }));
-    const calc = (dropLab, dropSym) => { let e = 1, px = 0; t.forEach((x) => { const sym = x.sym && !dropSym, lab = x.lab && !(dropLab && x.sym); e += 1 + (sym ? 1 : 0) + (lab ? 1 : 0); if (sym) px += 256; }); return { entries: e, pixels: px }; };
+    const calc = (dropLab, dropSym) => { let e = 4, px = 0; t.forEach((x) => { const sym = x.sym && !dropSym, lab = x.lab && !(dropLab && x.sym); e += 1 + (sym ? 1 : 0) + (lab ? 1 : 0); if (sym) px += 256; }); return { entries: e, pixels: px }; };
     const ok = (b) => b.entries <= 32 && b.pixels <= 4096;
     const full = calc(false, false); /* wie die App: Zahlen der vollen Darstellung */
     const mode = ok(full) ? 'voll' : ok(calc(true, false)) ? 'symbol' : 'label';
@@ -462,7 +462,7 @@
         h('span', { class: 'bud-est', title: bud.est ? 'Die App berechnet das Budget beim Speichern; bis dahin ist es eine Schätzung.' : 'Von der App berechnet (Modell am Gerät)' }, bud.est ? 'geschätzt' : 'von der App')),
       h('div', { class: 'bud-ms' }, bar('Einträge', bud.entries, 32), bar('Sprite-Pixel', bud.pixels, 4096)),
       h('p', { class: 'bud-t' }, warn ? KD.ico('warn', 15) : null, h('span', null,
-        'Der Kumiki zeichnet je Seite höchstens 32 Einträge und 4096 Sprite-Pixel (Statuszeile 1, je Taste Rechteck, Symbol und Label). ',
+        'Der Kumiki zeichnet je Seite höchstens 32 Einträge und 4096 Sprite-Pixel (Statuszeile 4, je Taste Rechteck, Symbol und Label). ',
         warn ? (mode === 'symbol'
           ? h('strong', null, 'Diese Seite ist zu voll: Bei Tasten mit Symbol entfällt am Gerät das Label. Für beides zugleich: höchstens 10 Tasten, oder Symbole weglassen. ')
           : h('strong', null, 'Diese Seite ist viel zu voll: Am Gerät entfallen die Symbole, nur Labels bleiben. Weniger Tasten oder Symbole nutzen. '))
@@ -487,13 +487,10 @@
     const st = S.status || {}, d = new Date();
     const clock = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     screen.appendChild(h('div', { class: 'sbar', style: { height: G.BAR + 'px' } },
-      h('span', { class: 'sb-pc', title: 'PC-Verbindung' }, h('i', { class: 'dot ' + (st.device && st.device.connected ? 'ok' : 'bad') }), 'PC'),
+      h('span', { class: 'sb-pc', title: 'PC-Verbindung' }, h('i', { class: 'dot ' + (st.device && st.device.connected ? 'ok' : 'bad') }), 'PC',
+        st.obs && st.obs.streaming ? h('span', { class: 'sb-red' }, ' LIVE') : null, st.obs && st.obs.recording ? h('span', { class: 'sb-red' }, ' REC') : null),
       h('span', { class: 'sb-name' }, prof().name.slice(0, 16) + ' | ' + prof().pages[S.gi].name.slice(0, 16)),
-      h('span', { class: 'sb-r' },
-        st.mic && st.mic.muted ? h('span', { class: 'sb-ic red', title: 'Mikrofon stumm' }, KD.glyph('mic-off', 14)) : h('span', { class: 'sb-ic' }, KD.glyph('mic', 14)),
-        st.obs && st.obs.streaming ? h('span', { class: 'sb-ic red' }, KD.glyph('live', 14)) : null,
-        st.obs && st.obs.recording ? h('span', { class: 'sb-ic red' }, KD.glyph('rec', 14)) : null,
-        h('span', { class: 'sb-t' }, clock))));
+      h('span', { class: 'sb-r' }, h('span', { class: 'sb-t' }, clock))));
     // Zellen
     const cov = covered(pg); const cover = {};
     for (let r = 0; r < pg.rows; r++) for (let c = 0; c < pg.cols; c++) {
@@ -674,10 +671,6 @@
       KD.segmented([['hoch', 'Hochkant', 'Kumiki steht aufrecht (ohne Halterung)'], ['quer', 'Quer', 'Kumiki liegt quer in der Halterung']], S.cfg && S.cfg.general && S.cfg.general.portrait ? 'hoch' : 'quer', (v) => KD.setOrientation(v === 'hoch'), 'Ausrichtung des Kumiki')));
     tb.appendChild(h('div', { class: 'tgroup' }, h('span', { class: 'tl' }, 'Zustand'),
       KD.segmented([['off', 'Aus'], ['on', 'An'], ['live', 'Live', 'Zeigt den echten Zustand von Mikro, OBS und Home Assistant']], S.stateView, (v) => { S.stateView = v; pollModel(); renderToolbar(); renderStage(); }, 'Zustand der Tasten')));
-    tb.appendChild(h('div', { class: 'tgroup right' },
-      h('button', { class: 'btn small ghost', type: 'button', disabled: !selBtn(), onclick: copySel }, KD.ico('copy', 15), 'Kopieren'),
-      h('button', { class: 'btn small ghost', type: 'button', disabled: !S.clip, onclick: pasteBtn }, KD.ico('paste', 15), 'Einfügen'),
-      h('button', { class: 'btn small ghost danger-t', type: 'button', disabled: !selBtn(), onclick: deleteSel }, KD.ico('trash', 15), 'Löschen')));
   }
   function renderAll() {
     renderProfileBox(); renderStatus(); renderBanner(); renderSide(); renderToolbar(); renderStage(); KD.renderInspector(); updateHeaderState();

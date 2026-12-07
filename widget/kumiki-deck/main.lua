@@ -1,4 +1,4 @@
--- Kumiki Deck 0.3.4, MIT (c) 2026 Yannik Blees / Extruma
+-- Kumiki Deck 0.3.5, MIT (c) 2026 Yannik Blees / Extruma
 -- Ausfuehrungslimit: Seite wird stueckweise aufgebaut (Plan, dann 2 Tasten je Ereignis).
 local W,H,M,G,T0,RO=480,320,8,8,36,90
 local S,F,ty,TB,TS=string,string.format,type,"table","string"
@@ -32,6 +32,7 @@ local function mix(c,t,p)
  MC[key]=v
  return v
 end
+local function ulen(s) local k=0 for i=1,#s do local b=S.byte(s,i) if b<128 or b>=192 then k=k+1 end end return k end
 local function utr(s,n)
  if #s<=n then return s end
  local k=0
@@ -74,7 +75,7 @@ end
 local function pk(on,a,o) if on and ty(o)==TS and o~="" then return o end return str(a) end
 -- Budget (PROTOCOL 3): <= 32 Eintraege, <= 4096 Sprite-Pixel je Szene
 local function fit(it)
- local n,px=1,0
+ local n,px=4,0
  for _,v in ipairs(it) do
   n=n+1+(v.lab and 1 or 0)
   if v.ik then n=n+1 px=px+v.sw*v.sh end
@@ -166,37 +167,23 @@ local function cell(v,out)
  out[#out+1]={type="sprite",x=x+fl((w-sym.w*sv)/2),y=top,scale=sv,palette=sym.pal,frames={sym.rows}}
  if ls then txt(x+fl((w-tw())/2),top+sym.h*sv+4) end
 end
-local function status()
- local d=kumiki.datetime()
- local e=nil
- if msg and now()<msgT then e=msg
- elseif perr then e=perr
- elseif not m then e="Modell fehlt"
- elseif offline then e="PC offline"
- end
- local ind={}
- if stat.l==1 then ind[#ind+1]="LIVE" end
- if stat.r==1 then ind[#ind+1]="REC" end
- if stat.m==1 then ind[#ind+1]="STUMM" end
- local red=e~=nil or #ind>0
- local tm=d and F("%02d:%02d",iv(d.hour),iv(d.min)) or nil
+-- Statuszeile wie in der App: links Punkt + "PC" (+ LIVE/REC), Mitte Profil | Seite oder Meldung, rechts Uhrzeit
+local function status(I)
+ local d,e=kumiki.datetime()
+ if msg and now()<msgT then e=msg elseif perr then e=perr elseif not m then e="Modell fehlt" elseif offline then e="PC offline" end
  local pg=m and m.pages[page]
- local function build(nl)
-  local p={}
-  if e then p[#p+1]=e end
-  if m and str(m.pn)~="" then p[#p+1]=utr(m.pn,nl) end
-  if pg then p[#p+1]=utr(str(pg.n),nl) end
-  if tm then p[#p+1]=tm end
-  if #ind>0 then p[#p+1]=table.concat(ind," ") end
-  return table.concat(p," | ")
- end
- local t
- local c=red and "#FF6B6B" or "text"
- for _,o in ipairs({{2,16},{2,8},{1,16},{1,6}}) do
-  t=build(o[2])
-  if #t<=fl((W-2*M)*(o[1]==2 and 1 or 2)/14) then return t,o[1],c end
- end
- return utr(t,fl((W-2*M)/7)),1,c
+ local ct=e or (m and str(m.pn)~="" and utr(m.pn,16).." | " or "")..(pg and utr(str(pg.n),16) or "")
+ local tm=d and F("%02d:%02d",iv(d.hour),iv(d.min)) or ""
+ local ind=(stat.l==1 and " LIVE" or "")..(stat.r==1 and " REC" or "")
+ local s,c,n=3
+ repeat s=s-1 c=fl(13*s/2) local a,b=4+#ind,#tm+1 n=fl((W-2*M)/c)-2*(a>b and a or b) until s<2 or ulen(ct)<=n
+ ct=utr(ct,n)
+ local y,R=18-4*s,"#FF6B6B"
+ local function t(x,v,k) if v~="" then I[#I+1]={type="text",x=x,y=y,size=s,text=v,color=k or "text"} end end
+ I[#I+1]={type="rect",x=M,y=y+4*s-4,w=8,h=8,color=(perr or offline or not m) and "#E5484D" or "#30A46C"}
+ t(M+12,"PC"..ind,ind~="" and R)
+ t(fl((W-ulen(ct)*c)/2),ct,e and R)
+ t(W-M-#tm*c,tm)
 end
 -- Seiten-Cache pc[seite]={it,cc}; aktuelle Seite zuerst, dann die uebrigen im Hintergrund
 local cc,cpg,nb,need,pc,allb={},1,nil,true,{},false
@@ -221,8 +208,8 @@ local function draw()
  step(2)
  local e=pc[page]
  if e then cur,cc,cpg=e[1],e[2],page end
- local st,ss,sc=status()
- local items={{type="text",x=M,y=ss==2 and 6 or 10,size=ss,text=st,color=sc}}
+ local items={}
+ status(items)
  if m and cur then
   for i,v in ipairs(cur) do
    local o=cc[i]
@@ -233,7 +220,7 @@ local function draw()
    for j=2,#o do items[#items+1]=o[j] end
   end
  else
-  items[2]={type="text",x=M,y=120,size=3,text=m and "Lade ..." or "Modell fehlt",color="text"}
+  items[#items+1]={type="text",x=M,y=120,size=3,text=m and "Lade ..." or "Modell fehlt",color="text"}
  end
  kumiki.canvas({rotation=RO,items=items})
 end

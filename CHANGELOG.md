@@ -3,6 +3,16 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.5.5 – 2026-12-07
+
+- **Statuszeile am Kumiki wie in der Vorschau** (Widget 0.3.5): links grüner/roter Punkt mit „PC“
+  (Verbindung zum PC), in der Mitte „Profil | Seite“ bzw. Meldungen, rechts die Uhrzeit. Bisher stand
+  alles linksbündig hintereinander. LIVE/REC erscheinen rot neben „PC“.
+- Mikrofon-Anzeige aus der Statuszeile entfernt (App-Vorschau und Gerät).
+- Die Schaltflächen „Kopieren / Einfügen / Löschen“ über der Vorschau sind entfernt – dieselben
+  Funktionen gibt es unten im Tasten-Editor und per Strg+C / Strg+V / Entf.
+- Nach der Aktualisierung einmal *Einstellungen → Widget-Update* ausführen.
+
 ## 0.5.4 – 2026-12-07
 
 - **YouTube:** Neue Statusquelle „YouTube-Kanal ist live“. Kanal-Link einfügen (youtube.com/@Name),

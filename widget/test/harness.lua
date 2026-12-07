@@ -121,14 +121,14 @@ local function check_scene(sc)
       ck(isint(it.w) and isint(it.h) and it.w > 0 and it.h > 0, "rect w/h")
       ck(it.x >= 0 and it.y >= 0 and it.x + it.w <= W and it.y + it.h <= H, "rect innerhalb 480x320")
       ck(colorok(it.color), "rect Farbe " .. tostring(it.color))
-      rects[#rects + 1] = it
+      if it.y >= 30 then rects[#rects + 1] = it end
     elseif ty == "text" then
       ck(type(it.text) == "string" and it.text ~= "", "Text vorhanden")
       ck(it.size == 1 or it.size == 2 or it.size == 3, "Textgroesse 1..3")
       ck(it.color == nil or colorok(it.color), "Text Farbe " .. tostring(it.color))
       local w, h = ulen(it.text) * 6 * it.size, 8 * it.size
       ck(it.x >= 0 and it.y >= 0 and it.x + w <= W and it.y + h <= H, "Text innerhalb 480x320: '" .. it.text .. "' x=" .. it.x .. " w=" .. w)
-      if n > 1 then boxes[#boxes + 1] = { x = it.x, y = it.y, w = ulen(it.text) * 13 * it.size // 2, h = h, what = "Text " .. it.text } end
+      if it.y >= 30 then boxes[#boxes + 1] = { x = it.x, y = it.y, w = ulen(it.text) * 13 * it.size // 2, h = h, what = "Text " .. it.text } end
     elseif ty == "sprite" then
       ck(isint(it.scale) and it.scale >= 1, "sprite scale ganzzahlig")
       local pal = it.palette
@@ -256,7 +256,11 @@ guard = function(name, ...)
   raw_guard(name, ...)
   if name ~= "on_tick" and name ~= "on_tap" then for _ = 1, 24 do raw_guard("on_tick") end end
 end
-local function status_text() return lastScene and lastScene.items[1] and lastScene.items[1].text or "" end
+local function status_text()
+  local t = {}
+  for _, it in ipairs(lastScene and lastScene.items or {}) do if it.type == "text" and it.y < 30 then t[#t + 1] = it.text end end
+  return table.concat(t, " | ")
+end
 local function snap(name) scenes[#scenes + 1] = { name = name, rot = lastScene and lastScene.rotation or 90, items = lastScene and lastScene.items or {} } end
 local autoModel = nil
 local function answer(status, body, err)
@@ -361,7 +365,7 @@ end
 local function rect_centers() -- Mitten der Tasten aus dem letzten Canvas
   local out = {}
   for _, it in ipairs(lastScene.items) do
-    if it.type == "rect" then out[#out + 1] = { x = it.x + it.w // 2, y = it.y + it.h // 2, r = it } end
+    if it.type == "rect" and it.y >= 30 then out[#out + 1] = { x = it.x + it.w // 2, y = it.y + it.h // 2, r = it } end
   end
   return out
 end
@@ -472,7 +476,7 @@ do
   local hasStumm = false
   for _, it in ipairs(lastScene.items) do if it.text == "Stumm" then hasStumm = true end end
   ck(hasStumm, "Label im an-Zustand 'Stumm'")
-  ck(status_text():find("LIVE", 1, true) and status_text():find("STUMM", 1, true), "Statuszeile LIVE/STUMM: " .. status_text())
+  ck(status_text():find("LIVE", 1, true) and not status_text():find("STUMM", 1, true), "Statuszeile LIVE (ohne Mikro): " .. status_text())
   ck(status_text():find("OBS: Szene gewechselt", 1, true), "Meldung x sichtbar: " .. status_text())
   advance(2000)
   ck(cs[1].r.color ~= nil, "weiter lebendig")
@@ -566,8 +570,8 @@ do
   ck(pend and pend.kind == "press", "danach Tastendruck")
   -- Antwort mit neuem an/aus-Zustand: Taste 1 (Zelle 1) sofort umgeschaltet
   local bits = string.rep("0", 16):gsub("^0", "1")
-  answer(200, jencode({ k = "st", q = A.seq, m = 1, l = 0, r = 0, o = { ["0"] = bits } }))
-  ck(status_text():find("STUMM", 1, true), "Status aus der Antwort sofort sichtbar: " .. status_text())
+  answer(200, jencode({ k = "st", q = A.seq, m = 1, l = 0, r = 1, o = { ["0"] = bits } }))
+  ck(status_text():find("REC", 1, true), "Status aus der Antwort sofort sichtbar: " .. status_text())
   -- Seitenwechsel per Taste: Antwort mit Zielseite j und Zaehler jn
   T = T + 1000
   guard("on_tap", cs[2].x, cs[2].y, nil)

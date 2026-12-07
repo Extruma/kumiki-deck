@@ -167,6 +167,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .sb-pc { display: flex; align-items: center; gap: 5px; } .sb-pc .dot { width: 7px; height: 7px; box-shadow: none !important; }
 .sb-name { flex: 1; text-align: center; font-weight: 600; color: #e6e6ee; }
 .sb-r { display: flex; align-items: center; gap: 8px; } .sb-ic { display: inline-flex; color: #8a8a98; } .sb-ic.red { color: #ff6369; } .sb-t { font-variant-numeric: tabular-nums; }
+.sb-red { color: #ff6b6b; font-weight: 600; }
 .dots { position: absolute; left: 0; right: 0; bottom: 5px; display: flex; justify-content: center; align-items: center; gap: 7px; height: 10px; }
 .dots i { width: 6px; height: 6px; border-radius: 50%; background: #3a3a46; } .dots i.cur { width: 9px; height: 9px; background: var(--accent); }
 .key { position: absolute; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: grab; touch-action: none; transition: box-shadow .12s; }

@@ -2,7 +2,7 @@
   "schema": 2,
   "id": "extruma.deck",
   "name": "Kumiki Deck",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "minFirmware": "0.24.0",
   "theme": "dark",
   "subtitle": "Touch-Deck fuer den PC",
