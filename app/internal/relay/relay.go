@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package relay abonniert das ntfy-Topic, über das der Kumiki Tastendrücke meldet
 // (PROTOCOL.md §2), ohne Fremdbibliothek: GET <server>/<topic>/json als Zeilen-JSON-Stream.

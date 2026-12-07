@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package ha spricht die Home-Assistant-REST-API (Bearer-Token, Timeout 5 s) und
 // hält einen Zustands-Cache für die in der Konfig referenzierten Entitäten (Polling 5 s).

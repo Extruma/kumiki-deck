@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package sendertest stellt einen nachgebauten Sender-Eingang des Kumiki für Tests bereit
 // (SENDER.md: Challenge, HMAC-Prüfung, 202/200 duplicate/403/429/503).

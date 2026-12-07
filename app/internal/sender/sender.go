@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package sender sendet signierte Ereignisse an den lokalen Sender-Eingang des Kumiki
 // (PROTOCOL.md §4), exakt nach SENDER.md / send_event.py des Kumiki-Widget-SDK:

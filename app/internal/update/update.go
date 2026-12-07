@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package update prüft, ob es eine neuere Version der App gibt (kleine JSON-Datei) und
 // installiert sie auf Wunsch (install.go: Download, SHA-256-Prüfung, EXE austauschen).

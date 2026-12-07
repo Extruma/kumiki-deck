@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package config enthält das Datenmodell aus docs/CONFIG.md sowie Laden, Speichern
 // (atomar, mit Backup, Rechte 0600), Validierung, Maskierung und Token-Erzeugung.

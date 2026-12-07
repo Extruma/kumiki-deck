@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package e2e prüft den Weg Kumiki → Relais (ntfy) → Engine → Plattform und zurück
 // Engine → lokaler Sender (HMAC) → Kumiki mit nachgebauten Servern.

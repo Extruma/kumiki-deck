@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package twitch fragt den Live-Status und die Zuschauerzahl von Twitch-Kanälen ab
 // (Polling 60 s, nur für Kanäle, die in der Konfig als Statusquelle stehen).

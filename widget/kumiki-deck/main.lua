@@ -1,4 +1,4 @@
--- Kumiki Deck 0.3.7, MIT (c) 2026 Yannik Blees / Extruma
+-- Kumiki Deck 0.3.7, MIT+Commons Clause (c) 2026 Extruma
 -- Ausfuehrungslimit: Seite wird stueckweise aufgebaut (Plan, dann 2 Tasten je Ereignis).
 local W,H,M,G,T0,RO=480,320,8,8,36,90
 local S,F,ty,TB,TS=string,string.format,type,"table","string"

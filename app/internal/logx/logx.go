@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package logx schreibt eine Log-Datei mit Rotation bei 1 MB und hält die letzten
 // Zeilen im Speicher für die UI. Geheimnisse dürfen nie übergeben werden; als zweite

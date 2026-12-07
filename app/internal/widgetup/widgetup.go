@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package widgetup installiert das mitgelieferte Widget auf dem Kumiki und richtet
 // danach die Einstellungen wieder ein, die die Firmware bei einem Paketwechsel

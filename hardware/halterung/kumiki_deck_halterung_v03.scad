@@ -1,5 +1,5 @@
 // Kumiki Deck – Tischhalterung "Bügel" v0.3
-// Copyright 2026 Yannik Blees / Extruma – MIT License
+// Copyright 2026 Yannik Blees / Extruma – MIT License mit Commons Clause (kein Verkauf), siehe LICENSE
 // Druckteile: Basis, 2 Bügelwangen, Wiege (Fußwange+Leiste), Kopfwange, 2 Drehknöpfe. Material: PETG / PETG matt.
 // Schnittstellen gemessen an Kumiki Frontrahmen.stl (Normal und Slim identisch ab Displayfront).
 // Alle Maße in mm. OpenSCAD 2021.01 kompatibel.

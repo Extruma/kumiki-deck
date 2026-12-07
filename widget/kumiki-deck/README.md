@@ -41,4 +41,4 @@ ausführt. Voraussetzung: Firmware 0.23.1 oder neuer. Noch nicht auf einem Gerä
 - Höchstens 32 Zeichenobjekte pro Seite: Ab 11 Tasten entfallen die Beschriftungen bei Tasten
   mit Symbol. Kein Long-Press, keine eigenen Schriften.
 
-Lizenz: MIT, © 2026 Yannik Blees / Extruma.
+Lizenz: MIT mit Commons Clause (kostenlos nutzbar, Verkauf nicht erlaubt), © 2026 Yannik Blees / Extruma.

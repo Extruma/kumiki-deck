@@ -1,5 +1,5 @@
 /* Kumiki Deck – Kern der Oberfläche: Zustand, Kopfzeile, Seitenleiste, Geräte-Vorschau.
-   Copyright 2026 Yannik Blees / Extruma. MIT License. */
+   Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE. */
 (function () {
   'use strict';
   const KD = window.KD;

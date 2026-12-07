@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package server enthält den Geräte-Server (HTTPS, PROTOCOL.md) und den
 // UI-Server (127.0.0.1, API.md).

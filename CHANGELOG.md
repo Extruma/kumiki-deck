@@ -3,6 +3,13 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.5.9 – 2026-12-07
+
+- **Neue Lizenz: MIT mit „Commons Clause“.** Kostenlos nutzbar – auch in Unternehmen –, anpassbar und
+  kostenlos weitergebbar, aber **nicht verkaufbar** (auch nicht leicht verändert oder als bezahlter Dienst).
+  Erklärung in der README unter „Lizenz“. Versionen bis 0.5.8 bleiben unter MIT.
+- Versionsangabe in den Dateieigenschaften der EXE korrigiert.
+
 ## 0.5.8 – 2026-12-07
 
 - **Laufschrift:** Passt ein Text nicht in die Taste, läuft er in großer Schrift durch – Tempo pro

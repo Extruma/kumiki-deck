@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package engine führt Tastenaktionen aus (CONFIG.md), verwaltet Seiten-/Profilzustand
 // und Statusquellen, erzeugt das Modell v2 für das Gerät (PROTOCOL.md §3) und die

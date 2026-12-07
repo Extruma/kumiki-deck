@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Kumiki Deck – Companion-App für den Kumiki als Touch-Stream-Deck.
 //
@@ -43,7 +43,7 @@ import (
 )
 
 // Version der App (per -ldflags "-X main.Version=…" überschreibbar).
-var Version = "0.5.8"
+var Version = "0.5.9"
 
 func main() {
 	if err := run(); err != nil {

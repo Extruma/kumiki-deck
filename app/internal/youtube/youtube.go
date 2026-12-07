@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package youtube fragt ab, ob ein YouTube-Kanal gerade live ist und wie viele Zuschauer
 // zusehen (Polling 60 s, nur für Kanäle, die in der Konfig als Statusquelle stehen).

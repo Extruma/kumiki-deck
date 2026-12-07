@@ -26,7 +26,7 @@ werden im Abschlussbericht genannt.
 ## Regeln (gelten für alle)
 
 1. **Lizenz & Kevin:** Kein Kumiki-Firmwarecode, keine Kumiki-Modelle/Grafiken im Repo.
-   Das Widget nutzt nur die öffentliche Lua-API. Eigener Code steht unter MIT
+   Das Widget nutzt nur die öffentliche Lua-API. Eigener Code steht unter MIT mit Commons Clause
    (Copyright 2026 Yannik Blees / Extruma). Veröffentlichung später über Kevin.
 2. **Keine Fremdabhängigkeiten:** Go nur Standardbibliothek (kein `go get`), Web-UI ohne
    npm/CDN (alles lokal eingebettet), keine Netzwerkzugriffe beim Build.

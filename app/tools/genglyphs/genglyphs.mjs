@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 //
 // Erzeugt internal/sprite/glyphs_gen.go aus den SVG-Glyphen der UI (internal/ui/web/icons.js):
 // jede Glyphe wird in Chromium (Playwright, offline) 8-fach überabgetastet gerendert, je

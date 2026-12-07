@@ -166,4 +166,23 @@ Versionsinfo stecken in `app/cmd/kumikideck/rsrc_windows_amd64.syso` (Quelle: `a
 
 Fragen, Änderungsvorschläge und Wünsche: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
-Lizenz: MIT (siehe `LICENSE`). © 2026 Yannik Blees / Extruma.
+## Lizenz
+
+**MIT-Lizenz mit „Commons Clause“** – siehe [LICENSE](LICENSE). © 2026 Yannik Blees / Extruma.
+
+In einfachen Worten (verbindlich ist nur der Text in `LICENSE`):
+
+| | |
+| --- | --- |
+| ✅ Kostenlos nutzen – privat **und in Unternehmen** | ja |
+| ✅ Quellcode ansehen, anpassen, Fehler beheben, Verbesserungen einreichen | ja |
+| ✅ Weitergeben (kostenlos), mit diesem Lizenzhinweis | ja |
+| ❌ **Verkaufen** – die Software selbst oder eine leicht veränderte Fassung | nein |
+| ❌ Ein Produkt oder einen Dienst gegen Geld anbieten, dessen Wert ganz oder im Wesentlichen aus Kumiki Deck kommt (auch als bezahlte Einrichtung, Hosting oder Support) | nein |
+
+Kumiki Deck ist damit „Source available“, aber nicht Open Source im Sinne der OSI.
+Für eine kommerzielle Nutzung, die über das Erlaubte hinausgeht, gerne melden:
+[kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de).
+
+Hinweis: Die Versionen 0.5.2 bis 0.5.8 wurden noch unter der reinen MIT-Lizenz veröffentlicht; für diese
+Fassungen gilt weiterhin MIT. Ab Version 0.5.9 gilt MIT mit Commons Clause.

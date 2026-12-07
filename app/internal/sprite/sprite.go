@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package sprite erzeugt die 16×16-Symbole für das Modell v2 (PROTOCOL.md §3):
 // eingebaute Glyphen (einfarbig, Palette = Vordergrundfarbe der Taste) und eigene

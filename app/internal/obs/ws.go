@@ -1,4 +1,4 @@
-// Copyright 2026 Yannik Blees / Extruma. MIT License.
+// Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package obs enthält einen minimalen WebSocket-Client (RFC 6455) und einen
 // obs-websocket-v5-Client ohne Fremdbibliotheken.

@@ -1,5 +1,5 @@
 /* Kumiki Deck – Glyphen (PROTOCOL.md §4) und Oberflächen-Symbole als Inline-SVG. 24x24, Strich 2.
-   Copyright 2026 Yannik Blees / Extruma. MIT License. */
+   Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE. */
 (function () {
   'use strict';
   const KD = (window.KD = window.KD || {});
