@@ -17,7 +17,8 @@ kann. Dieses Dokument beschreibt, was geschützt ist, wie, und wo die Grenzen li
 | App → Home Assistant | HTTP(S) | Bearer-Token; die App warnt bei `http://` zu einem anderen Rechner |
 | App → Twitch (Live-Status) | HTTPS | ohne Zugangsdaten über decapi.me (nur Kanalname wird übertragen), sonst offizielle Twitch-API mit eigener Client-ID/Secret (Secret wird wie alle Geheimnisse maskiert) |
 | App → YouTube (Live-Status) | HTTPS | liest die öffentliche Seite youtube.com/<kanal>/live (nur Kanalname wird übertragen); optional eigener API-Schlüssel (maskiert) |
-| App → Update-Prüfung | HTTPS | liest nur eine Versionsangabe, lädt nichts herunter |
+| App → Update-Prüfung | HTTPS | liest die Versionsangabe des neuesten GitHub-Releases |
+| App → Update-Installation (nur auf Klick) | HTTPS | EXE nur von github.com/*.githubusercontent.com (bzw. dem Server der eigenen Update-Quelle), Pflicht-Prüfung der SHA-256-Summe aus dem Release, Größenlimit; danach Austausch der EXE und Neustart |
 
 ## PC-App
 

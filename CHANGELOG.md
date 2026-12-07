@@ -3,6 +3,16 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.5.6 – 2026-12-07
+
+- **Updates in der Übersicht:** Neben Kumiki/OBS/Home Assistant zeigt „Updates“ grün, wenn alles aktuell
+  ist, und rot „Update verfügbar“ bzw. „2 Updates“, wenn es eine neue App-Version auf GitHub gibt oder
+  das Widget auf dem Kumiki älter ist als das in der App. Klick öffnet *Einstellungen → Updates*.
+- **App-Update mit einem Klick:** „Jetzt installieren“ lädt die neue EXE aus dem GitHub-Release, prüft
+  die SHA-256-Prüfsumme, tauscht die EXE aus und startet die App neu.
+- Die App fragt die Widget-Version am Kumiki beim Start, alle 30 Minuten und nach jeder Einrichtung ab.
+- Die bisherigen Update-Einstellungen aus „Allgemein“ und „Widget-Update“ sind in *Updates* zusammengefasst.
+
 ## 0.5.5 – 2026-12-07
 
 - **Statuszeile am Kumiki wie in der Vorschau** (Widget 0.3.5): links grüner/roter Punkt mit „PC“

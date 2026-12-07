@@ -51,11 +51,16 @@ Umschalter **Manuell** im selben Bereich. Die App zeigt alle Werte zum Kopieren:
 
 ## 4. Updates
 
-- **App**: Die App prüft einmal täglich, ob es eine neue Version gibt (abschaltbar unter
-  Einstellungen → Allgemein → Updates). Neue EXE herunterladen, alte über das Tray beenden, neue starten.
-- **Widget**: Jede App-Version bringt ihr Widget mit. **Einstellungen → Widget-Update** installiert
-  es und richtet Sender und Freigaben automatisch neu ein (die Kumiki-Firmware setzt beides bei jedem
-  Widget-Update zurück).
+Oben in der Übersicht zeigt **„Updates“**, ob alles aktuell ist (grün) oder ob es etwas Neues gibt (rot).
+Ein Klick öffnet **Einstellungen → Updates**:
+
+- **App:** Die App fragt einmal täglich bei GitHub (Releases von Extruma/kumiki-deck) nach einer neuen
+  Version; „Jetzt prüfen“ fragt sofort. **Jetzt installieren** lädt die neue EXE, prüft die
+  SHA-256-Prüfsumme aus dem Release, ersetzt die EXE und startet die App neu. Abschaltbar mit
+  „Täglich nach neuen Versionen suchen“.
+- **Widget:** Jede App-Version bringt ihr passendes Widget mit. Ist das Widget auf dem Kumiki älter,
+  installiert **Widget aktualisieren** es und richtet Sender und Freigaben automatisch neu ein (die
+  Kumiki-Firmware setzt beides bei jedem Widget-Update zurück). Reihenfolge also: erst App, dann Widget.
 
 ## 5. Ausrichtung
 

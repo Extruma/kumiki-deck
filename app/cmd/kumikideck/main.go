@@ -17,6 +17,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
@@ -42,7 +43,7 @@ import (
 )
 
 // Version der App (per -ldflags "-X main.Version=…" überschreibbar).
-var Version = "0.5.5"
+var Version = "0.5.6"
 
 func main() {
 	if err := run(); err != nil {
@@ -55,6 +56,7 @@ func run() error {
 	noTray := flag.Bool("no-tray", false, "ohne Tray-Symbol laufen (Tests/Linux), Ende mit Strg+C")
 	cfgDir := flag.String("config", "", "Konfigurationsordner (Standard: %APPDATA%\\KumikiDeck)")
 	showVersion := flag.Bool("version", false, "Version anzeigen")
+	updated := flag.Bool("updated", false, "nach einem Update gestartet (wartet, bis die alte Instanz beendet ist)")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println("Kumiki Deck", Version)
@@ -84,7 +86,12 @@ func run() error {
 
 	plat := platform.New()
 	sessionFile := filepath.Join(dir, "session.token")
-	if ok, err := plat.SingleInstance("KumikiDeck"); err == nil && !ok {
+	ok, err := plat.SingleInstance("KumikiDeck")
+	for i := 0; *updated && err == nil && !ok && i < 40; i++ { // alte Version beendet sich noch
+		time.Sleep(500 * time.Millisecond)
+		ok, err = plat.SingleInstance("KumikiDeck")
+	}
+	if err == nil && !ok {
 		// Läuft schon → nur die Oberfläche der laufenden Instanz öffnen (mit deren
 		// Sitzungstoken; die Datei ist nur für den Nutzer lesbar).
 		if s, _, err := config.Load(dir); err == nil {
@@ -174,6 +181,8 @@ func run() error {
 	}
 
 	exe, _ := os.Executable()
+	go update.Cleanup(ctx, exe) // Rest eines Updates (kumikideck.exe.old) entfernen
+	restart := false
 
 	// Geräte-Server (HTTPS)
 	cert, err := server.LoadOrCreateCert(dir)
@@ -201,6 +210,9 @@ func run() error {
 	ui := &server.UI{Store: store, Engine: eng, Device: dev, OBS: obsc, HA: hac, Twitch: twc, YouTube: ytc, Platform: plat, Log: log,
 		Fingerprint: fp, Version: Version, ExePath: exe, AssetsDir: filepath.Join(dir, "assets"), Port: cfg.UI.Port,
 		Session: session, Relay: sub, Sender: pub, Sprites: sprites, Update: upd}
+	ui.Restart = func() { restart = true; cancel(); plat.Quit() }
+	wg.Add(1)
+	go func() { defer wg.Done(); ui.RunWidgetCheck(ctx) }()
 	uiSrv := server.NewUIServer(ui)
 	uiLn, err := net.Listen("tcp", uiSrv.Addr)
 	uiOK := err == nil
@@ -274,6 +286,18 @@ func run() error {
 	select {
 	case <-done:
 	case <-sctx.Done():
+	}
+	if restart {
+		args := []string{"-updated"}
+		if *cfgDir != "" {
+			args = append(args, "-config", *cfgDir)
+		}
+		if *noTray {
+			args = append(args, "-no-tray")
+		}
+		if err := exec.Command(exe, args...).Start(); err != nil {
+			log.Errorf("Neustart nach Update: %v", err)
+		}
 	}
 	return nil
 }

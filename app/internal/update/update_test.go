@@ -3,9 +3,16 @@
 package update
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -50,5 +57,70 @@ func TestCheckFormats(t *testing.T) {
 	c.URL = srv.URL + "/nix"
 	if in := c.Check(context.Background()); in.Error == "" {
 		t.Fatal("404 ohne Fehler")
+	}
+}
+
+func TestDownloadVerifiesSum(t *testing.T) {
+	exe := append([]byte("MZ"), bytes.Repeat([]byte{1}, 1000)...)
+	sum := sha256.Sum256(exe)
+	var srvURL string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/latest":
+			fmt.Fprintf(w, `{"tag_name":"v9.9.9","html_url":"%[1]s/rel","assets":[{"name":"kumikideck-9.9.9.exe","browser_download_url":"%[1]s/kumikideck-9.9.9.exe"},{"name":"SHA256SUMS-9.9.9.txt","browser_download_url":"%[1]s/sums"}]}`, srvURL)
+		case "/sums":
+			fmt.Fprintf(w, "%x  kumikideck-9.9.9.exe\n%x  extruma-deck-widget-9.9.9.zip\n", sum, sum)
+		case "/kumikideck-9.9.9.exe":
+			w.Write(exe)
+		}
+	}))
+	defer srv.Close()
+	srvURL = srv.URL
+	c := &Checker{Current: "0.5.5", URL: srv.URL + "/latest", HTTP: srv.Client()}
+	in := c.Check(context.Background())
+	if !in.Available || in.Download == "" || in.Sums == "" {
+		t.Fatalf("%+v", in)
+	}
+	dir := t.TempDir()
+	dst := filepath.Join(dir, "new.exe")
+	if v, err := c.Download(context.Background(), dst); err != nil || v != "9.9.9" {
+		t.Fatal(v, err)
+	}
+	if b, _ := os.ReadFile(dst); !bytes.Equal(b, exe) {
+		t.Fatal("Inhalt")
+	}
+	// falsche Prüfsumme → Abbruch
+	c.mu.Lock()
+	c.info.Sums, c.info.SHA256 = "", strings.Repeat("0", 64)
+	c.mu.Unlock()
+	if _, err := c.Download(context.Background(), dst); err == nil || !strings.Contains(err.Error(), "Prüfsumme") {
+		t.Fatal(err)
+	}
+	// fremder Host → nicht erlaubt
+	c.mu.Lock()
+	c.info.SHA256, c.info.Download, c.info.Source = hex.EncodeToString(sum[:]), "https://evil.example/x.exe", srv.URL
+	c.mu.Unlock()
+	if _, err := c.Download(context.Background(), dst); err == nil || !strings.Contains(err.Error(), "nicht erlaubt") {
+		t.Fatal(err)
+	}
+}
+
+func TestReplace(t *testing.T) {
+	dir := t.TempDir()
+	exe, nw := filepath.Join(dir, "app.exe"), filepath.Join(dir, "app.exe.new")
+	os.WriteFile(exe, []byte("alt"), 0o755)
+	os.WriteFile(nw, []byte("neu"), 0o755)
+	if err := Replace(exe, nw); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(exe); string(b) != "neu" {
+		t.Fatal(string(b))
+	}
+	if b, _ := os.ReadFile(exe + ".old"); string(b) != "alt" {
+		t.Fatal("old")
+	}
+	Cleanup(context.Background(), exe)
+	if _, err := os.Stat(exe + ".old"); !os.IsNotExist(err) {
+		t.Fatal("old nicht entfernt")
 	}
 }

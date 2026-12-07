@@ -4,7 +4,7 @@
   'use strict';
   const KD = window.KD, h = KD.h, S = KD.S;
 
-  const SECTIONS = [['pair', 'Kumiki koppeln', 'link'], ['widget', 'Widget-Update', 'refresh'], ['general', 'Allgemein & Theme', 'gear'], ['obs', 'OBS Studio', 'live'], ['ha', 'Home Assistant', 'home'], ['twitch', 'Twitch', 'live'], ['youtube', 'YouTube', 'play'], ['data', 'Export & Import', 'download'], ['log', 'Protokoll', 'text']];
+  const SECTIONS = [['pair', 'Kumiki koppeln', 'link'], ['widget', 'Updates', 'refresh'], ['general', 'Allgemein & Theme', 'gear'], ['obs', 'OBS Studio', 'live'], ['ha', 'Home Assistant', 'home'], ['twitch', 'Twitch', 'live'], ['youtube', 'YouTube', 'play'], ['data', 'Export & Import', 'download'], ['log', 'Protokoll', 'text']];
 
   let GEN = 0;
   KD.openSettings = function (start) {
@@ -215,6 +215,27 @@
   async function widgetView(box) {
     const gen = box.dataset.gen; const alive = () => box.dataset.gen === gen;
     const badge = (kind, text) => h('span', { class: 'lv ' + kind }, h('i', { class: 'dot', 'aria-hidden': 'true' }), text);
+    const g = S.cfg.general || (S.cfg.general = {});
+    sect('App (Kumiki Deck für Windows)', 'Installiert: Version ' + ((S.status && S.status.version) || '?') + '. Die App fragt einmal täglich bei GitHub (Extruma/kumiki-deck → Releases) nach einer neuen Version.').forEach((n) => n && box.appendChild(n));
+    const upOut = h('div', { class: 'testout', role: 'status' });
+    const instB = h('button', { class: 'btn primary', type: 'button', style: 'display:none' }, KD.ico('download', 15), 'Jetzt installieren');
+    const paintUp = (u) => {
+      KD.clear(upOut); instB.style.display = 'none'; if (!u || !u.checked) return;
+      upOut.appendChild(h('div', { class: 'note ' + (u.available ? 'ok' : u.error ? 'bad' : '') }, KD.ico(u.available ? 'download' : u.error ? 'warn' : 'check', 16),
+        h('span', null, u.available ? ['Version ' + u.latest + ' ist verfügbar. ', u.url ? h('a', { href: u.url, target: '_blank', rel: 'noopener' }, 'Änderungen ansehen') : null] : u.error ? 'Prüfung fehlgeschlagen: ' + u.error : 'Die App ist aktuell.')));
+      if (u.available && u.download && S.status && S.status.os === 'windows') instB.style.display = '';
+    };
+    instB.onclick = async () => {
+      const ok = await KD.confirm('Update installieren?', 'Die App lädt die neue Version von GitHub, prüft die Prüfsumme, ersetzt die EXE und startet neu. Danach kurz „Widget aktualisieren“ ausführen, falls die neue Version ein neues Widget mitbringt.', 'Installieren', false);
+      if (!ok) return;
+      instB.disabled = true; KD.clear(instB); instB.appendChild(KD.ico('refresh', 15)); instB.appendChild(document.createTextNode(' Lädt …'));
+      try { const r = await KD.api('POST', '/api/update/install', {}); KD.toast('Version ' + r.version + ' installiert – die App startet neu. Seite in ein paar Sekunden neu laden.', 'ok'); setTimeout(() => location.reload(), 8000); }
+      catch (e) { KD.toast('Update fehlgeschlagen: ' + e.message, 'err'); instB.disabled = false; KD.clear(instB); instB.appendChild(KD.ico('download', 15)); instB.appendChild(document.createTextNode('Jetzt installieren')); }
+    };
+    paintUp(S.status && S.status.update);
+    box.appendChild(h('div', { class: 'row' }, instB, h('button', { class: 'btn', type: 'button', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { const u = await KD.api('POST', '/api/update/check', {}); if (S.status) S.status.update = u; paintUp(u); KD.renderStatus && KD.renderStatus(); } catch (err) { paintUp({ checked: 1, error: err.message }); } b.disabled = false; } }, KD.ico('refresh', 14), 'Jetzt prüfen')));
+    box.appendChild(upOut);
+    box.appendChild(KD.switchEl(!g.noUpdates, (v) => KD.mutate(() => { g.noUpdates = !v; }, { soft: true }), 'Täglich nach neuen Versionen suchen'));
     sect('Widget auf dem Kumiki', 'Die App bringt das passende Widget mit. „Aktualisieren“ installiert es auf dem Kumiki und trägt danach Relais, Ton und die Freigabe für den PC automatisch wieder ein. Deine Tasten liegen ohnehin in der App und bleiben erhalten.').forEach((n) => n && box.appendChild(n));
     const info = h('div', { class: 'livecol', role: 'status' }, badge('off', 'Prüfe Kumiki …'));
     const out = h('div', { class: 'testout', role: 'status' });
@@ -280,15 +301,6 @@
       KD.api('GET', '/api/auth').then((a) => paint(a.required)).catch(() => paint(false));
       box.appendChild(st); box.appendChild(h('div', { class: 'form' }, cur, nw, rp)); box.appendChild(h('div', { class: 'row' }, setB, offB));
     }
-    sect('Updates', 'Installiert: Version ' + ((S.status && S.status.version) || '?') + '. Die App fragt einmal täglich nach, ob es eine neue Version gibt – sie lädt nichts selbst herunter.').forEach((n) => n && box.appendChild(n));
-    const upOut = h('div', { class: 'testout', role: 'status' });
-    const paintUp = (u) => { KD.clear(upOut); if (!u || !u.checked) return;
-      upOut.appendChild(h('div', { class: 'note ' + (u.available ? 'ok' : u.error ? 'bad' : '') }, KD.ico(u.available ? 'download' : u.error ? 'warn' : 'check', 16),
-        h('span', null, u.available ? ['Version ' + u.latest + ' ist verfügbar. ', u.url ? h('a', { href: u.url, target: '_blank', rel: 'noopener' }, 'Herunterladen') : null] : u.error ? 'Prüfung fehlgeschlagen: ' + u.error : 'Du hast die neueste Version.'))); };
-    paintUp(S.status && S.status.update);
-    box.appendChild(KD.switchEl(!g.noUpdates, (v) => KD.mutate(() => { g.noUpdates = !v; }, { soft: true }), 'Täglich nach neuen Versionen suchen'));
-    box.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn small', type: 'button', onclick: async (e) => { e.currentTarget.disabled = true; const b = e.currentTarget; try { paintUp(await KD.api('POST', '/api/update/check', {})); } catch (err) { paintUp({ checked: 1, error: err.message }); } b.disabled = false; } }, KD.ico('refresh', 14), 'Jetzt prüfen')));
-    box.appendChild(upOut);
     const ui = S.cfg.ui || (S.cfg.ui = {});
     box.appendChild(KD.switchEl(!!ui.openOnStart, (v) => KD.mutate(() => { ui.openOnStart = v; }, { soft: true }), 'Diese Oberfläche beim Start im Browser öffnen'));
     sect('Theme für neue Tasten', 'Diese Werte bekommt jede neu angelegte Taste. Bestehende Tasten ändern sich nicht.').forEach((n) => n && box.appendChild(n));

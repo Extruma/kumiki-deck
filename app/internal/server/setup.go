@@ -103,6 +103,7 @@ func (u *UI) runSetup(ip, name string) {
 		setup.mu.Lock()
 		setup.Running, setup.Done, setup.OK = false, true, ok
 		setup.mu.Unlock()
+		go u.CheckWidget(context.Background()) // Versionsanzeige in der Übersicht auffrischen
 	}()
 	fail := func(i int, err error) {
 		setup.set(i, "fail", err.Error())

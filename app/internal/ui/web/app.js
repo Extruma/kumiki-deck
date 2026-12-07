@@ -246,9 +246,16 @@
     box.appendChild(pill('OBS', !o.enabled ? 'off' : o.connected ? 'ok' : 'bad', !o.enabled ? 'aus' : o.connected ? 'verbunden' : 'getrennt', o.scene ? 'Szene: ' + o.scene : null));
     const ha = st.ha || {};
     box.appendChild(pill('Home Assistant', !ha.enabled ? 'off' : ha.ok ? 'ok' : 'bad', !ha.enabled ? 'aus' : ha.ok ? 'verbunden' : 'getrennt'));
-    const up = st.update || {};
-    if (up.available) box.appendChild(h('a', { class: 'btn small primary', href: up.url || '#', target: '_blank', rel: 'noopener', title: (up.notes || 'Neue Version herunterladen') }, KD.ico('download', 14), 'Update ' + up.latest));
+    const up = st.update || {}, wd = st.widget || {};
+    const n = (up.available ? 1 : 0) + (wd.outdated ? 1 : 0);
+    const tip = 'App: ' + st.version + (up.available ? ' → ' + up.latest + ' verfügbar' : up.error ? ' (Prüfung: ' + up.error + ')' : ' (aktuell)') +
+      ' · Widget: ' + (wd.installed || '–') + (wd.outdated ? ' → ' + wd.bundled + ' verfügbar' : wd.installed ? ' (aktuell)' : '');
+    const pu = pill(n ? (n === 2 ? '2 Updates' : 'Update verfügbar') : 'Updates', n ? 'bad' : up.error ? 'off' : 'ok', n ? (n === 2 ? 'App + Widget' : up.available ? 'App ' + up.latest : 'Widget ' + wd.bundled) : 'aktuell', tip + ' – klicken für Details');
+    pu.setAttribute('role', 'button'); pu.tabIndex = 0; pu.style.cursor = 'pointer';
+    pu.onclick = () => KD.openSettings('widget'); pu.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); KD.openSettings('widget'); } };
+    box.appendChild(pu);
   }
+  KD.renderStatus = renderStatus;
   function updateHeaderState() {
     const d = isDirty();
     const sv = $('#saveBtn'); if (!sv) return;

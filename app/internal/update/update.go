@@ -1,11 +1,14 @@
 // Copyright 2026 Yannik Blees / Extruma. MIT License.
 
-// Package update prüft, ob es eine neuere Version der App gibt. Es wird nur eine
-// kleine JSON-Datei gelesen – nichts heruntergeladen oder installiert.
+// Package update prüft, ob es eine neuere Version der App gibt (kleine JSON-Datei) und
+// installiert sie auf Wunsch (install.go: Download, SHA-256-Prüfung, EXE austauschen).
 //
 // Unterstützte Antworten:
-//   - GitHub-Releases (…/releases/latest): {"tag_name":"v0.4.5","html_url":"…","body":"…"}
-//   - eigene Datei (z. B. auf extruma.de):  {"version":"0.4.5","url":"…","notes":"…"}
+//   - GitHub-Releases (…/releases/latest): {"tag_name":"v0.4.5","html_url":"…","body":"…",
+//     "assets":[{"name":"kumikideck-0.4.5.exe","browser_download_url":"…"},
+//     {"name":"SHA256SUMS-0.4.5.txt","browser_download_url":"…"}]}
+//   - eigene Datei (z. B. auf extruma.de):  {"version":"0.4.5","url":"…","notes":"…",
+//     "download":"https://…/kumikideck-0.4.5.exe","sha256":"<hex>"}
 package update
 
 import (
@@ -32,6 +35,10 @@ type Info struct {
 	Notes     string `json:"notes"`     // gekürzte Änderungen
 	Available bool   `json:"available"` // Latest > aktuelle Version
 	Error     string `json:"error,omitempty"`
+	Download  string `json:"download,omitempty"` // direkte EXE (für die Installation aus der App)
+	Sums      string `json:"-"`                  // SHA256SUMS-Datei des Releases
+	SHA256    string `json:"-"`                  // oder Prüfsumme direkt (eigene Datei)
+	Source    string `json:"-"`                  // abgefragte Update-Adresse
 }
 
 // Checker prüft periodisch.
@@ -72,13 +79,14 @@ func (c *Checker) Check(ctx context.Context) Info {
 	if cl == nil {
 		cl = &http.Client{Timeout: 10 * time.Second}
 	}
-	in := Info{Checked: time.Now().Format(time.RFC3339)}
-	latest, link, notes, err := fetch(ctx, cl, url)
+	in := Info{Checked: time.Now().Format(time.RFC3339), Source: url}
+	r, err := fetch(ctx, cl, url)
 	if err != nil {
 		in.Error = err.Error()
 	} else {
-		in.Latest, in.URL, in.Notes = latest, link, notes
-		in.Available = Newer(latest, c.Current)
+		in.Latest, in.URL, in.Notes = r.version, r.link, r.notes
+		in.Download, in.Sums, in.SHA256 = r.download, r.sums, r.sha
+		in.Available = Newer(r.version, c.Current)
 	}
 	c.mu.Lock()
 	c.info = in
@@ -112,50 +120,69 @@ func (c *Checker) Run(ctx context.Context, enabled func() bool) {
 	}
 }
 
-func fetch(ctx context.Context, cl *http.Client, url string) (version, link, notes string, err error) {
+type release struct{ version, link, notes, download, sums, sha string }
+
+func fetch(ctx context.Context, cl *http.Client, url string) (release, error) {
+	var out release
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return "", "", "", err
+		return out, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json, application/json")
 	req.Header.Set("User-Agent", "KumikiDeck-Updatecheck")
 	resp, err := cl.Do(req)
 	if err != nil {
-		return "", "", "", errors.New("Update-Server nicht erreichbar")
+		return out, errors.New("Update-Server nicht erreichbar")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		return "", "", "", errors.New("noch keine Version veröffentlicht")
+		return out, errors.New("noch keine Version veröffentlicht")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", "", "", fmt.Errorf("Update-Server antwortet mit HTTP %d", resp.StatusCode)
+		return out, fmt.Errorf("Update-Server antwortet mit HTTP %d", resp.StatusCode)
 	}
 	var r struct {
-		Tag     string `json:"tag_name"`
-		HTML    string `json:"html_url"`
-		Body    string `json:"body"`
-		Version string `json:"version"`
-		URL     string `json:"url"`
-		Notes   string `json:"notes"`
+		Tag      string `json:"tag_name"`
+		HTML     string `json:"html_url"`
+		Body     string `json:"body"`
+		Version  string `json:"version"`
+		URL      string `json:"url"`
+		Notes    string `json:"notes"`
+		Download string `json:"download"`
+		SHA256   string `json:"sha256"`
+		Assets   []struct {
+			Name string `json:"name"`
+			URL  string `json:"browser_download_url"`
+		} `json:"assets"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 256<<10)).Decode(&r); err != nil {
-		return "", "", "", errors.New("Antwort des Update-Servers nicht lesbar")
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 512<<10)).Decode(&r); err != nil {
+		return out, errors.New("Antwort des Update-Servers nicht lesbar")
 	}
-	version, link, notes = r.Version, r.URL, r.Notes
-	if version == "" {
-		version, link, notes = r.Tag, r.HTML, r.Body
+	out.version, out.link, out.notes, out.download, out.sha = r.Version, r.URL, r.Notes, r.Download, strings.ToLower(strings.TrimSpace(r.SHA256))
+	if out.version == "" {
+		out.version, out.link, out.notes = r.Tag, r.HTML, r.Body
 	}
-	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
-	if version == "" {
-		return "", "", "", errors.New("keine Versionsangabe gefunden")
+	out.version = strings.TrimPrefix(strings.TrimSpace(out.version), "v")
+	if out.version == "" {
+		return out, errors.New("keine Versionsangabe gefunden")
 	}
-	if !strings.HasPrefix(link, "https://") {
-		link = ""
+	for _, a := range r.Assets {
+		switch strings.ToLower(a.Name) {
+		case "kumikideck-" + out.version + ".exe":
+			out.download = a.URL
+		case "sha256sums-" + out.version + ".txt":
+			out.sums = a.URL
+		}
 	}
-	if r := []rune(notes); len(r) > 400 {
-		notes = string(r[:400]) + "…"
+	for _, u := range []*string{&out.link, &out.download, &out.sums} {
+		if !strings.HasPrefix(*u, "https://") {
+			*u = ""
+		}
 	}
-	return version, link, notes, nil
+	if r := []rune(out.notes); len(r) > 400 {
+		out.notes = string(r[:400]) + "…"
+	}
+	return out, nil
 }
 
 // Newer meldet, ob a eine höhere Version als b ist (Zahlen durch Punkte getrennt).

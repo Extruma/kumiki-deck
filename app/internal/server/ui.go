@@ -98,6 +98,7 @@ type UI struct {
 	Sender      SenderInfo      // darf nil sein
 	Sprites     *sprite.Cache   // für /api/sprite?asset=
 	Update      *update.Checker // darf nil sein
+	Restart     func()          // beendet die App und startet die (neue) EXE; nil = nicht möglich
 
 	auth uiAuth
 
@@ -136,6 +137,7 @@ func (u *UI) Handler() http.Handler {
 	m.HandleFunc("GET /api/widget", u.widgetInfo)
 	m.HandleFunc("GET /api/apps", u.apps)
 	m.HandleFunc("POST /api/update/check", u.updateCheck)
+	m.HandleFunc("POST /api/update/install", u.updateInstall)
 	m.HandleFunc("POST /api/widget/update", u.widgetUpdate)
 	m.HandleFunc("POST /api/widget/grant", u.widgetGrant)
 	m.HandleFunc("GET /api/setup", u.setupStatus)
@@ -323,6 +325,7 @@ func (u *UI) status(w http.ResponseWriter, r *http.Request) {
 		"page":          map[string]any{"profile": es.PageProfile, "index": es.PageIndex},
 		"version":       u.Version,
 		"update":        u.updateInfo(),
+		"widget":        u.widgetState(),
 		"os":            runtime.GOOS,
 		"relay":         relaySt,
 		"sender":        senderSt,
