@@ -2,8 +2,7 @@
 
 // Package platform kapselt alles Betriebssystem-Spezifische.
 // Windows: platform_windows.go. Andere Systeme: platform_other.go (Stubs).
-// Dieses Interface ist ein Vertrag zwischen Kern und Plattform-Schicht – nur der
-// Hauptagent ändert es.
+// Dieses Interface ist der Vertrag zwischen Kern und Plattform-Schicht.
 package platform
 
 import "errors"
