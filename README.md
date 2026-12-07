@@ -27,6 +27,7 @@ Halterung von Extruma.
 - Profile wechseln automatisch je nach aktivem Programm
 - OBS-Szenen und -Quellen per Dropdown, Home-Assistant-Entitäten per Auswahl
 - Store-Apps (z. B. Spotify) über „App auswählen …“
+- Twitch: Taste zeigt, ob ein Kanal live ist, und die Zuschauerzahl (Link einfügen, fertig)
 - Einrichtungsassistent: IP eingeben, fertig (Widget, Sender, Freigaben, Test)
 - Optionaler Passwortschutz der Einstellungsseite, Update-Prüfung, Tray-Symbol, Autostart
 
@@ -35,7 +36,7 @@ Halterung von Extruma.
 Kurzfassung (ausführlich: [docs/INSTALLATION.md](docs/INSTALLATION.md)):
 
 1. Kumiki auf Firmware **0.24.1 oder neuer** bringen.
-2. `kumikideck.exe` starten. Das Tray-Symbol erscheint, die Einstellungen öffnen sich im Browser.
+2. [`release/kumikideck.exe`](release/kumikideck.exe) herunterladen (Windows 10/11, 64 Bit) und starten. Das Tray-Symbol erscheint, die Einstellungen öffnen sich im Browser.
 3. **Einstellungen → Kumiki koppeln → Automatisch**: IP-Adresse des Kumiki eintragen (und das
    Passwort der Geräteseite, falls gesetzt) → **Einrichten**.
 4. Tasten gestalten, **Speichern** – der Kumiki zeigt die neuen Seiten nach wenigen Sekunden.
@@ -49,17 +50,31 @@ Was geschützt ist und was nicht, steht in [SECURITY.md](SECURITY.md). Kurz:
   optional Passwort.
 - Die Geräteseite des Kumiki selbst nutzt HTTP – die Einrichtung deshalb nur im eigenen WLAN.
 
-## Bauen
+## Fertige Dateien
+
+Im Ordner [`release/`](release/) liegen die aktuelle `kumikideck.exe` und das Widget
+`extruma-deck.zip` (das Widget steckt auch in der EXE und wird vom Assistenten installiert).
+
+## Selbst bauen
+
+**Unter Windows** (PowerShell, [Go 1.24+](https://go.dev/dl/) installiert):
+
+```powershell
+cd app
+go test ./...
+go build -trimpath -ldflags "-H windowsgui -s -w" -o kumikideck.exe ./cmd/kumikideck
+```
+
+**Von Linux/macOS für Windows** (Cross-Compile):
 
 ```sh
 cd app
-go test ./...
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o kumikideck.exe ./cmd/kumikideck
-cd ../widget && sh pack.sh   # testet main.lua (texlua), verkleinert und erzeugt dist/extruma-deck.zip
-cp dist/extruma-deck.zip ../app/internal/widgetup/   # die App bringt das Widget mit
 ```
 
-Voraussetzungen: Go 1.24, für das Widget `texlua` (Tests) und Python 3. Das App-Symbol und die
+Das Widget neu packen (nur nach Änderungen an `widget/`): `cd widget && sh pack.sh` – testet
+`main.lua` mit `texlua`, verkleinert es mit Python 3 und erzeugt `dist/extruma-deck.zip`; danach nach
+`app/internal/widgetup/` kopieren, damit die App es mitbringt. Das App-Symbol und die
 Versionsinfo stecken in `app/cmd/kumikideck/rsrc_windows_amd64.syso` (Quelle: `app/assets/icon/`).
 
 ## Stand

@@ -232,12 +232,19 @@
   function onPanel(b) {
     const box = h('div', { class: 'form' });
     const src = b.status || ''; const kind = src.includes(':') ? src.slice(0, src.indexOf(':')) : src; const arg = src.includes(':') ? src.slice(src.indexOf(':') + 1) : '';
-    const kinds = [['', 'Keine (nur Aussehen)'], ['mic.muted', 'Mikrofon stumm'], ['obs.streaming', 'OBS streamt'], ['obs.recording', 'OBS nimmt auf'], ['obs.scene', 'OBS-Szene aktiv'], ['ha.on', 'Home-Assistant-Entität an'], ['toggle', 'Interner Umschalter']];
-    const sel = h('select', { 'aria-label': 'Statusquelle', onchange: (e) => { const v = e.target.value; set(() => { b.status = v === 'obs.scene' ? 'obs.scene:' + (S.scenes[0] || '') : v === 'ha.on' ? 'ha.on:' + ((S.entities[0] || {}).id || '') : v; }, null, false); } },
+    const kinds = [['', 'Keine (nur Aussehen)'], ['mic.muted', 'Mikrofon stumm'], ['obs.streaming', 'OBS streamt'], ['obs.recording', 'OBS nimmt auf'], ['obs.scene', 'OBS-Szene aktiv'], ['ha.on', 'Home-Assistant-Entität an'], ['twitch.live', 'Twitch-Kanal ist live'], ['toggle', 'Interner Umschalter']];
+    const sel = h('select', { 'aria-label': 'Statusquelle', onchange: (e) => { const v = e.target.value; set(() => { b.status = v === 'obs.scene' ? 'obs.scene:' + (S.scenes[0] || '') : v === 'ha.on' ? 'ha.on:' + ((S.entities[0] || {}).id || '') : v === 'twitch.live' ? 'twitch.live:' : v; if (v === 'twitch.live') twitchDefaults(b); }, null, false); } },
       kinds.map(([v, t]) => h('option', { value: v, selected: v === kind }, t)));
     box.appendChild(KD.field('Statusquelle', sel, 'Woran erkennt die App, dass die Taste „an“ ist?'));
     if (kind === 'obs.scene') box.appendChild(pickOrText('Szene', arg, S.scenes.map((s) => [s, s]), (v) => set(() => { b.status = 'obs.scene:' + v; }, 'st' + b.id), 'OBS ist aus oder nicht verbunden – Name von Hand eintragen.'));
     if (kind === 'ha.on') box.appendChild(pickOrText('Entität', arg, S.entities.map((e) => [e.id, (e.name || e.id) + ' (' + e.id + ')']), (v) => set(() => { b.status = 'ha.on:' + v; }, 'st' + b.id), 'Home Assistant ist aus oder nicht verbunden – Entitäts-ID von Hand eintragen.'));
+    if (kind === 'twitch.live') {
+      const st = ((S.status && S.status.twitch && S.status.twitch.streams) || {})[arg];
+      const inp = h('input', { type: 'text', value: arg, placeholder: 'https://www.twitch.tv/kanalname', spellcheck: 'false', 'aria-label': 'Twitch-Kanal oder Link',
+        onchange: (e) => { const l = twitchLogin(e.target.value); if (!l && e.target.value.trim()) { KD.toast('Das ist kein gültiger Twitch-Kanal oder Link.', 'err'); return; } e.target.value = l; set(() => { b.status = 'twitch.live:' + l; if (l && (!b.style.label || b.style.label === 'Twitch')) b.style.label = l; }, null, false); } });
+      box.appendChild(KD.field('Twitch-Kanal', inp, 'Link oder Kanalname einfügen. ' + (!arg ? '' : !st ? 'Status wird nach dem Speichern abgefragt (alle 60 s).' : st.live ? 'Gerade live: ' + st.viewers + ' Zuschauer.' : 'Gerade offline.') + ' Im Label wird {viewers} durch die Zuschauerzahl ersetzt.'));
+      if (arg && !(b.tap || []).length) box.appendChild(h('button', { type: 'button', class: 'btn ghost', onclick: () => set(() => { b.tap = [{ type: 'url', url: 'https://www.twitch.tv/' + arg }]; }, null, false) }, KD.ico('plus', 14), 'Beim Tippen den Kanal im Browser öffnen'));
+    }
     box.appendChild(KD.field('Modus', h('select', { onchange: (e) => set(() => { b.mode = e.target.value; if (b.mode === 'toggle' && !b.status) b.status = 'toggle'; }, null, false) },
       [['normal', 'Normal – immer dieselbe Aktion'], ['toggle', 'Umschalten – abwechselnd „Aktion“ und „Gegenaktion“']].map(([v, t]) => h('option', { value: v, selected: (b.mode || 'normal') === v }, t))),
       b.mode === 'toggle' ? 'Zustand „an“ = zuletzt wurde die erste Aktionsliste ausgeführt. Die zweite Liste findest du unter „Aktionen“.' : null));
@@ -278,6 +285,19 @@
     if (S.cfg) KD.renderInspector();
   }
 
+  /* Twitch: Link oder Name → Kanalname (wie twitch.ParseLogin) */
+  function twitchLogin(v) {
+    v = String(v || '').trim().replace(/^@/, ''); const i = v.toLowerCase().indexOf('twitch.tv/');
+    if (i >= 0) v = v.slice(i + 10).split(/[/?#]/)[0];
+    v = v.toLowerCase(); return /^[a-z0-9_]{3,25}$/.test(v) ? v : '';
+  }
+  function twitchDefaults(b) {
+    b.on = b.on || {};
+    if (!b.on.label) b.on.label = '{viewers}';
+    if (!b.on.bg) b.on.bg = '9146FF';
+    if (!b.style.icon && !b.style.image) b.style.icon = 'live';
+    if (!b.style.label) b.style.label = 'Twitch';
+  }
   function pickOrText(label, value, opts, onChange, emptyHint) {
     if (opts.length) {
       const has = opts.some((o) => o[0] === value);

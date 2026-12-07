@@ -363,6 +363,7 @@
     if (src === 'obs.streaming') return !!(st.obs && st.obs.streaming);
     if (src === 'obs.recording') return !!(st.obs && st.obs.recording);
     if (src.startsWith('obs.scene:')) return !!(st.obs && st.obs.scene === src.slice(10));
+    if (src.startsWith('twitch.live:')) { const t = st.twitch && st.twitch.streams && st.twitch.streams[src.slice(12)]; return !!(t && t.live); }
     if (src.startsWith('ha.on:')) { const e = S.entities.find((x) => x.id === src.slice(6)); return !!(e && ['on', 'open', 'playing', 'home'].includes(e.state)); }
     return false;
   }
@@ -398,10 +399,19 @@
   }
   KD.pageBudget = pageBudget;
 
+  function viewersText(src) {
+    if (!src.startsWith('twitch.live:')) return '';
+    const t = S.status && S.status.twitch && S.status.twitch.streams && S.status.twitch.streams[src.slice(12)];
+    if (!t) return S.stateView === 'on' ? '1,2k' : '…';
+    if (!t.live) return 'offline';
+    const n = t.viewers, f = (x) => String(Math.round(x * 10) / 10).replace('.', ',').replace(/,0$/, '');
+    return n < 1000 ? String(n) : n < 10000 ? f(n / 1000) + 'k' : n < 1e6 ? Math.floor(n / 1000) + 'k' : f(n / 1e6) + 'M';
+  }
   function keyEl(b, pg, cw, ch, bud) {
     const full = S.mode === 'full', on = isOn(b), s = b.style, o = b.on || {}, t = S.cfg.theme || {};
     const w = b.colSpan * cw + (b.colSpan - 1) * G.GAP, hh = b.rowSpan * ch + (b.rowSpan - 1) * G.GAP;
-    const label = (on && o.label) || s.label || '';
+    let label = (on && o.label) || s.label || '';
+    if (label.includes('{viewers}')) label = label.split('{viewers}').join(viewersText(b.status || ''));
     const icon = (on && o.icon) || s.icon || '';
     const bg = (on && o.bg) || s.bg || t.bg || '1E1E24', fg = (on && o.fg) || s.fg || t.fg || 'FFFFFF';
     const img = full ? (on && o.image) || s.image || '' : '';

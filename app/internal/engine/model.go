@@ -187,6 +187,11 @@ func (e *Engine) isOn(s snapshot, key string, b *config.Button) bool {
 			on, _ := e.ha.OnState(strings.TrimPrefix(b.Status, "ha.on:"))
 			return on
 		}
+	case strings.HasPrefix(b.Status, "twitch.live:"):
+		if e.twitch != nil {
+			st, _ := e.twitch.Stream(strings.TrimPrefix(b.Status, "twitch.live:"))
+			return st.Live
+		}
 	case b.Status == "toggle", b.Status == "" && b.Mode == "toggle":
 		return e.toggles[key]
 	}
@@ -277,6 +282,12 @@ func (e *Engine) build(withBudget bool) Model {
 	e.mu.Unlock()
 
 	defFG := color(cfg.Theme.FG, "FFFFFF")
+	label := func(l, status string) string {
+		if strings.Contains(l, ViewersTag) {
+			l = strings.ReplaceAll(l, ViewersTag, e.viewersText(status))
+		}
+		return Truncate(l, 12)
+	}
 	for pi := range p.Pages {
 		pg := &p.Pages[pi]
 		mp := ModelPage{N: Truncate(pg.Name, 16), R: pg.Rows, C: pg.Cols, B: make([]ModelBtn, 0, len(pg.Buttons))}
@@ -293,8 +304,8 @@ func (e *Engine) build(withBudget bool) Model {
 				On: b2i(ons[btnKey(p.ID, pg.ID, b.ID)]),
 			}
 			if b.Style.ShowLabel {
-				mb.L = Truncate(b.Style.Label, 12)
-				mb.Ol = Truncate(b.On.Label, 12)
+				mb.L = label(b.Style.Label, b.Status)
+				mb.Ol = label(b.On.Label, b.Status)
 			}
 			mb.I = e.iconKey(b.Style.Icon, b.Style.Image, fg, m.Icons)
 			if b.On.BG != "" {

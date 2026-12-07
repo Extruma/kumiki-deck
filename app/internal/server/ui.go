@@ -32,6 +32,7 @@ import (
 	"github.com/extruma/kumiki-deck/internal/relay"
 	"github.com/extruma/kumiki-deck/internal/sender"
 	"github.com/extruma/kumiki-deck/internal/sprite"
+	"github.com/extruma/kumiki-deck/internal/twitch"
 	"github.com/extruma/kumiki-deck/internal/ui"
 	"github.com/extruma/kumiki-deck/internal/update"
 )
@@ -80,8 +81,9 @@ type UI struct {
 	Store       *config.Store
 	Engine      *engine.Engine
 	Device      *Device
-	OBS         OBSInfo // darf nil sein
-	HA          HAInfo  // darf nil sein
+	OBS         OBSInfo    // darf nil sein
+	HA          HAInfo     // darf nil sein
+	Twitch      TwitchInfo // darf nil sein
 	Platform    platform.Platform
 	Log         *logx.Logger
 	Fingerprint string
@@ -312,6 +314,7 @@ func (u *UI) status(w http.ResponseWriter, r *http.Request) {
 		"device":        u.Device.Status(),
 		"obs":           obsSt,
 		"ha":            map[string]bool{"enabled": haEn, "ok": haOK},
+		"twitch":        u.twitchStatus(),
 		"mic":           map[string]bool{"muted": es.MicMuted, "supported": es.MicSupported},
 		"activeProfile": es.ActiveProfile,
 		"page":          map[string]any{"profile": es.PageProfile, "index": es.PageIndex},
@@ -783,4 +786,18 @@ func (u *UI) updateCheck(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	writeJSON(w, 200, u.Update.Check(ctx))
+}
+
+// TwitchInfo ist der von der UI genutzte Teil des Twitch-Clients.
+type TwitchInfo interface {
+	Status() (active, ok bool, source string)
+	Streams() map[string]twitch.Stream
+}
+
+func (u *UI) twitchStatus() map[string]any {
+	if u.Twitch == nil {
+		return map[string]any{"active": false, "streams": map[string]twitch.Stream{}}
+	}
+	active, ok, src := u.Twitch.Status()
+	return map[string]any{"active": active, "ok": ok, "source": src, "streams": u.Twitch.Streams()}
 }

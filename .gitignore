@@ -1,5 +1,6 @@
 # Bauergebnisse
 *.exe
+!release/kumikideck.exe
 app/kumikideck
 widget/build/
 widget/preview/*.png

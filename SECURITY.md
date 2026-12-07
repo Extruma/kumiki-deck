@@ -15,6 +15,7 @@ kann. Dieses Dokument beschreibt, was geschützt ist, wie, und wo die Grenzen li
 | Browser → Einstellungsseite der App | HTTP, nur `127.0.0.1:8766` | Sitzungsschlüssel, Host-/Origin-Prüfung, optional Passwort |
 | App → OBS | WebSocket, meist `127.0.0.1` | Passwort-Challenge von obs-websocket 5 |
 | App → Home Assistant | HTTP(S) | Bearer-Token; die App warnt bei `http://` zu einem anderen Rechner |
+| App → Twitch (Live-Status) | HTTPS | ohne Zugangsdaten über decapi.me (nur Kanalname wird übertragen), sonst offizielle Twitch-API mit eigener Client-ID/Secret (Secret wird wie alle Geheimnisse maskiert) |
 | App → Update-Prüfung | HTTPS | liest nur eine Versionsangabe, lädt nichts herunter |
 
 ## PC-App

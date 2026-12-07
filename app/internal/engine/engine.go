@@ -25,6 +25,7 @@ import (
 	"github.com/extruma/kumiki-deck/internal/relay"
 	"github.com/extruma/kumiki-deck/internal/sender"
 	"github.com/extruma/kumiki-deck/internal/sprite"
+	"github.com/extruma/kumiki-deck/internal/twitch"
 )
 
 // Zeitkonstanten (in Tests überschreibbar).
@@ -52,6 +53,11 @@ type HA interface {
 	CallService(ctx context.Context, domain, service, entity string, data map[string]any) error
 }
 
+// Twitch ist der von der Engine genutzte Teil des Twitch-Clients.
+type Twitch interface {
+	Stream(login string) (twitch.Stream, bool)
+}
+
 // Notifier nimmt Ereignisse für den lokalen Sender entgegen (sender.Publisher):
 // "st" = Zustand geändert, "rl" = Modell neu laden. Darf nicht blockieren.
 type Notifier interface {
@@ -66,8 +72,9 @@ func (noopNotifier) Notify(string) {}
 type Options struct {
 	Store     *config.Store
 	Platform  platform.Platform
-	OBS       OBS // darf nil sein
-	HA        HA  // darf nil sein
+	OBS       OBS    // darf nil sein
+	HA        HA     // darf nil sein
+	Twitch    Twitch // darf nil sein
 	Log       *logx.Logger
 	Notifier  Notifier      // darf nil sein
 	Sprites   *sprite.Cache // eigene Bilder; nil = nur Glyphen
@@ -81,6 +88,7 @@ type Engine struct {
 	plat      platform.Platform
 	obs       OBS
 	ha        HA
+	twitch    Twitch
 	log       *logx.Logger
 	notifier  Notifier
 	sprites   *sprite.Cache
@@ -117,6 +125,7 @@ type Engine struct {
 	hist          map[int64]histModel // ausgelieferte Modelle: Zelle → Taste (für Tipps auf älterem Modell)
 	lastStateSig  string
 	warned        map[string]bool // Log-Warnungen nur einmal je Anlass
+	twitchSig     string          // zuletzt ins Modell geschriebene Twitch-Labels
 }
 
 // New erzeugt die Engine. Start mit Run.
@@ -132,7 +141,7 @@ func New(o Options) *Engine {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	e := &Engine{
-		store: o.Store, plat: o.Platform, obs: o.OBS, ha: o.HA, log: o.Log, notifier: o.Notifier,
+		store: o.Store, plat: o.Platform, obs: o.OBS, ha: o.HA, twitch: o.Twitch, log: o.Log, notifier: o.Notifier,
 		sprites: o.Sprites, now: o.Now, onRelayed: o.OnRelayed,
 		http:   &http.Client{Timeout: 5 * time.Second},
 		ctx:    ctx,
@@ -208,6 +217,56 @@ func (e *Engine) Reload() {
 	e.mu.Unlock()
 	e.notify(sender.KindReload)
 	e.Changed()
+}
+
+// TwitchChanged wird nach jeder Twitch-Abfrage mit Änderung aufgerufen. Ändert sich ein
+// Label mit {viewers}, wird das Modell neu geladen (höchstens einmal je Abfrage, also
+// etwa einmal pro Minute); sonst genügt ein Zustandsereignis (an/aus).
+func (e *Engine) TwitchChanged() {
+	sig := e.twitchLabelSig(e.store.Current())
+	e.mu.Lock()
+	same := sig == e.twitchSig
+	e.twitchSig = sig
+	e.mu.Unlock()
+	if same {
+		e.Changed()
+		return
+	}
+	e.Reload()
+}
+
+func (e *Engine) twitchLabelSig(cfg *config.Config) string {
+	var sb strings.Builder
+	for _, p := range cfg.Profiles {
+		for _, pg := range p.Pages {
+			for i := range pg.Buttons {
+				b := &pg.Buttons[i]
+				if strings.HasPrefix(b.Status, "twitch.live:") && (strings.Contains(b.Style.Label, ViewersTag) || strings.Contains(b.On.Label, ViewersTag)) {
+					sb.WriteString(b.Status + "=" + e.viewersText(b.Status) + ";")
+				}
+			}
+		}
+	}
+	return sb.String()
+}
+
+// ViewersTag wird in Labels durch die Zuschauerzahl ersetzt.
+const ViewersTag = "{viewers}"
+
+// viewersText liefert die Zuschauerzahl für eine Statusquelle twitch.live:<kanal>.
+func (e *Engine) viewersText(status string) string {
+	login, ok := strings.CutPrefix(status, "twitch.live:")
+	if !ok || e.twitch == nil {
+		return ""
+	}
+	s, known := e.twitch.Stream(login)
+	switch {
+	case !known:
+		return "…"
+	case !s.Live:
+		return "offline"
+	}
+	return twitch.FormatViewers(s.Viewers)
 }
 
 // Seq liefert die seq des aktuellen Modells.

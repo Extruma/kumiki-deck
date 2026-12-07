@@ -4,7 +4,7 @@
   'use strict';
   const KD = window.KD, h = KD.h, S = KD.S;
 
-  const SECTIONS = [['pair', 'Kumiki koppeln', 'link'], ['widget', 'Widget-Update', 'refresh'], ['general', 'Allgemein & Theme', 'gear'], ['obs', 'OBS Studio', 'live'], ['ha', 'Home Assistant', 'home'], ['data', 'Export & Import', 'download'], ['log', 'Protokoll', 'text']];
+  const SECTIONS = [['pair', 'Kumiki koppeln', 'link'], ['widget', 'Widget-Update', 'refresh'], ['general', 'Allgemein & Theme', 'gear'], ['obs', 'OBS Studio', 'live'], ['ha', 'Home Assistant', 'home'], ['twitch', 'Twitch', 'live'], ['data', 'Export & Import', 'download'], ['log', 'Protokoll', 'text']];
 
   let GEN = 0;
   KD.openSettings = function (start) {
@@ -17,7 +17,7 @@
       KD.clear(nav);
       SECTIONS.forEach(([sid, name, ic]) => nav.appendChild(h('button', { type: 'button', class: sid === cur ? 'on' : '', 'aria-current': sid === cur ? 'page' : null, onclick: () => show(sid) }, KD.ico(ic, 16), name)));
       KD.clear(content);
-      ({ pair: pairView, widget: widgetView, general: generalView, obs: obsView, ha: haView, data: dataView, log: logView })[cur](content, () => timer, (t) => { timer = t; });
+      ({ pair: pairView, widget: widgetView, general: generalView, obs: obsView, ha: haView, twitch: twitchView, data: dataView, log: logView })[cur](content, () => timer, (t) => { timer = t; });
     };
     show(cur);
     KD.modal({ title: 'Einstellungen', body, wide: true, onClose: () => clearInterval(timer),
@@ -324,6 +324,16 @@
     box.appendChild(secretField('Zugriffstoken', o.token, (v) => KD.mutate(() => { o.token = v; }, { soft: true, key: 'ha-tk' })));
     const st = S.status && S.status.ha;
     box.appendChild(h('div', { class: 'note', role: 'note' }, KD.ico('info', 16), h('span', null, 'Status: ' + (!st ? 'unbekannt' : !st.enabled ? 'aus' : st.ok ? 'verbunden' : 'nicht erreichbar') + '. Änderungen greifen nach dem Speichern.')));
+  }
+
+  function twitchView(box) {
+    const ig = S.cfg.integrations; if (!ig.twitch) ig.twitch = {}; const o = ig.twitch;
+    sect('Twitch', 'Tasten können anzeigen, ob ein Kanal live ist und wie viele Zuschauer er hat: bei einer Taste unter „Zustand“ die Statusquelle „Twitch-Kanal ist live“ wählen und den Link einfügen.').forEach((n) => n && box.appendChild(n));
+    box.appendChild(h('div', { class: 'note', role: 'note' }, KD.ico('info', 16), h('span', null, 'Ohne eigene Zugangsdaten fragt die App den kostenlosen Dienst decapi.me ab (bis 20 Kanäle; übertragen wird nur der Kanalname). Mit einer eigenen Twitch-App (dev.twitch.tv → Your Console → Applications → Register, Kategorie „Application Integration“, OAuth-Redirect http://localhost) fragt sie direkt die offizielle Twitch-API ab.')));
+    box.appendChild(KD.field('Client-ID (optional)', h('input', { type: 'text', value: o.clientId || '', spellcheck: 'false', autocomplete: 'off', oninput: (e) => KD.mutate(() => { o.clientId = e.target.value.trim(); }, { soft: true, key: 'tw-id' }) })));
+    box.appendChild(secretField('Client-Secret (optional)', o.secret, (v) => KD.mutate(() => { o.secret = v.trim(); }, { soft: true, key: 'tw-sec' })));
+    const st = S.status && S.status.twitch;
+    box.appendChild(h('div', { class: 'note', role: 'note' }, KD.ico('info', 16), h('span', null, 'Status: ' + (!st || !st.active ? 'keine Taste nutzt Twitch' : (st.ok ? 'abgefragt über ' : 'Fehler bei ') + st.source + ' (' + Object.keys(st.streams || {}).length + ' Kanäle, alle 60 s)') + '. Änderungen greifen nach dem Speichern.')));
   }
 
   /* ----- Export / Import ----- */

@@ -16,6 +16,7 @@ import (
 	"github.com/extruma/kumiki-deck/internal/obs"
 	"github.com/extruma/kumiki-deck/internal/platform"
 	"github.com/extruma/kumiki-deck/internal/relay"
+	"github.com/extruma/kumiki-deck/internal/twitch"
 )
 
 type clock struct {
@@ -495,5 +496,47 @@ func TestNoReloadForNonModelConfig(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 	if e.Seq() == seq {
 		t.Fatal("Tastenänderung ohne neues Modell")
+	}
+}
+
+type fakeTwitch struct {
+	mu sync.Mutex
+	s  map[string]twitch.Stream
+}
+
+func (f *fakeTwitch) Stream(l string) (twitch.Stream, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s, ok := f.s[l]
+	return s, ok
+}
+
+func TestTwitchStatusAndViewers(t *testing.T) {
+	e, _, _, _ := setup(t, func(c *config.Config) {
+		b := &c.Profiles[0].Pages[0].Buttons[0]
+		b.Status = "twitch.live:gronkh"
+		b.Style.Label = "gronkh"
+		b.On.Label = "{viewers}"
+	})
+	ft := &fakeTwitch{s: map[string]twitch.Stream{}}
+	e.twitch = ft
+	m := decode(t, e.Model())
+	if b := m.Pages[0].B[0]; b.On != 0 || b.Ol != "…" || b.L != "gronkh" {
+		t.Fatalf("unbekannt: %+v", b)
+	}
+	ft.s["gronkh"] = twitch.Stream{Live: true, Viewers: 4321}
+	seq := e.Seq()
+	e.TwitchChanged()
+	if e.Seq() == seq {
+		t.Fatal("geändertes {viewers}-Label muss das Modell neu laden")
+	}
+	m = decode(t, e.Model())
+	if b := m.Pages[0].B[0]; b.On != 1 || b.Ol != "4,3k" {
+		t.Fatalf("live: %+v", b)
+	}
+	seq = e.Seq()
+	e.TwitchChanged() // gleiche Zahl → kein Neuladen
+	if e.Seq() != seq {
+		t.Fatal("unverändertes Label darf nicht neu laden")
 	}
 }

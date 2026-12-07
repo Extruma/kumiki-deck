@@ -5,6 +5,7 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/extruma/kumiki-deck/internal/relay"
@@ -245,9 +246,14 @@ func validateStatus(path, s string) error {
 		return nil
 	case strings.HasPrefix(s, "ha.on:") && strings.Contains(s[len("ha.on:"):], "."):
 		return nil
+	case strings.HasPrefix(s, "twitch.live:") && TwitchLogin.MatchString(s[len("twitch.live:"):]):
+		return nil
 	}
 	return verr(path, "Statusquelle %q ist unbekannt", s)
 }
+
+// TwitchLogin ist ein gültiger Twitch-Kanalname (klein, 3–25 Zeichen).
+var TwitchLogin = regexp.MustCompile(`^[a-z0-9_]{3,25}$`)
 
 func oneOf(s string, list ...string) bool {
 	for _, x := range list {

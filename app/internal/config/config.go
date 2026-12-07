@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"math/big"
+	"strings"
 
 	"github.com/extruma/kumiki-deck/internal/relay"
 	"github.com/extruma/kumiki-deck/internal/sender"
@@ -68,6 +69,14 @@ type Theme struct {
 type Integrations struct {
 	OBS           OBS           `json:"obs"`
 	HomeAssistant HomeAssistant `json:"homeassistant"`
+	Twitch        Twitch        `json:"twitch"`
+}
+
+// Twitch: Live-Status von Kanälen. Mit ClientID+Secret über die offizielle Twitch-API
+// (Helix, App-Token), sonst über den öffentlichen Dienst decapi.me (nur Kanalname).
+type Twitch struct {
+	ClientID string `json:"clientId,omitempty"`
+	Secret   string `json:"secret,omitempty"` // geheim
 }
 
 // OBS = obs-websocket v5.
@@ -252,6 +261,23 @@ func (c *Config) Entities() []string {
 	return out
 }
 
+// TwitchLogins liefert alle in Statusquellen (twitch.live:<kanal>) genutzten Kanäle, ohne Duplikate.
+func (c *Config) TwitchLogins() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, p := range c.Profiles {
+		for _, pg := range p.Pages {
+			for _, b := range pg.Buttons {
+				if l, ok := strings.CutPrefix(b.Status, "twitch.live:"); ok && l != "" && !seen[l] {
+					seen[l] = true
+					out = append(out, l)
+				}
+			}
+		}
+	}
+	return out
+}
+
 const tokenAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
 
 // NewToken erzeugt ein zufälliges Token mit 32 Zeichen (crypto/rand).
@@ -286,6 +312,7 @@ func (c *Config) Masked() *Config {
 	m.UI.PassHash = "" // Hash nie an die Oberfläche
 	mask(&m.Integrations.OBS.Password)
 	mask(&m.Integrations.HomeAssistant.Token)
+	mask(&m.Integrations.Twitch.Secret)
 	mask(&m.Relay.Token)
 	mask(&m.Sender.Secret)
 	return m
@@ -302,6 +329,7 @@ func (c *Config) WithoutSecrets() *Config {
 	m.UI.PassHash = ""
 	m.Integrations.OBS.Password = ""
 	m.Integrations.HomeAssistant.Token = ""
+	m.Integrations.Twitch.Secret = ""
 	m.Relay.Token = ""
 	m.Relay.Topic = "" // das Topic ist das Passwort des Relais
 	m.Sender = Sender{}
@@ -319,6 +347,7 @@ func (c *Config) Unmask(old *Config) {
 	keep(&c.Device.KumikiPass, old.Device.KumikiPass)
 	keep(&c.Integrations.OBS.Password, old.Integrations.OBS.Password)
 	keep(&c.Integrations.HomeAssistant.Token, old.Integrations.HomeAssistant.Token)
+	keep(&c.Integrations.Twitch.Secret, old.Integrations.Twitch.Secret)
 	keep(&c.Relay.Token, old.Relay.Token)
 	keep(&c.Sender.Secret, old.Sender.Secret)
 }
@@ -330,6 +359,7 @@ func (c *Config) KeepSecrets(old *Config) {
 	c.UI.PassHash = old.UI.PassHash // ein Import darf den Passwortschutz nicht abschalten
 	c.Integrations.OBS.Password = old.Integrations.OBS.Password
 	c.Integrations.HomeAssistant.Token = old.Integrations.HomeAssistant.Token
+	c.Integrations.Twitch.Secret = old.Integrations.Twitch.Secret
 	c.Relay.Token = old.Relay.Token
 	if c.Relay.Topic == "" {
 		c.Relay.Topic = old.Relay.Topic

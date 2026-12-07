@@ -22,7 +22,7 @@ import (
 )
 
 // DefaultURL ist die Release-Seite des Projekts.
-const DefaultURL = "https://api.github.com/repos/extruma/kumiki-deck/releases/latest"
+const DefaultURL = "https://api.github.com/repos/Extruma/kumiki-deck/releases/latest"
 
 // Info beschreibt die neueste verfügbare Version.
 type Info struct {
