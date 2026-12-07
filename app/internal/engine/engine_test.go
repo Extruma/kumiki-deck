@@ -698,3 +698,19 @@ func TestExtrasPlaceholders(t *testing.T) {
 		t.Fatalf("Lautstärke %d", v)
 	}
 }
+
+func TestBrTag(t *testing.T) {
+	e, _, _, _ := setup(t, func(c *config.Config) {
+		bs := c.Profiles[0].Pages[0].Buttons
+		bs[0].Style.HideIcon = true
+		bs[0].Style.Label = "Szene{br}Gaming"
+		bs[1].Style.Label = "Licht{br}Büro" // mit Symbol → eine Zeile
+	})
+	m := decode(t, e.Model())
+	if b := m.Pages[0].B[0]; b.L != "Szene" || b.U != "Gaming" {
+		t.Fatalf("%+v", b)
+	}
+	if b := m.Pages[0].B[1]; b.L != "Licht | Büro" || b.U != "" {
+		t.Fatalf("%+v", b)
+	}
+}

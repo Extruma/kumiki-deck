@@ -38,7 +38,7 @@ vorsieht (siehe [Kumiki und Lizenz](#kumiki-und-lizenz)).
   eigenem Aussehen im Zustand **„an“** (z. B. Mikro stumm = rot)
 - **Profile wechseln automatisch** je nach Programm im Vordergrund (z. B. OBS, Spiel, Teams)
 - Statuszeile am Kumiki: Profil | Seite, Uhrzeit, LIVE/REC und Meldungen
-- **Laufschrift** für lange Texte (Tempo pro Taste einstellbar), Symbol ausblendbar, 2. Zeile ohne Symbol
+- **Laufschrift** für lange Texte (Tempo pro Taste einstellbar), Symbol ausblendbar, 2. Zeile ohne Symbol (auch per `{br}` im Label)
 - Bestätigung per zweitem Tipp für wichtige Tasten (z. B. Stream starten)
 - Umschalt-Tasten: abwechselnd Aktion und Gegenaktion
 

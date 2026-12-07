@@ -78,6 +78,22 @@ func Truncate(s string, max int) string {
 	return string(r[:max])
 }
 
+// BrTag im Label wechselt in die zweite Zeile (nur ohne Symbol; mit Symbol werden beide Teile mit „ | “ verbunden).
+const BrTag = "{br}"
+
+// splitBr teilt ein Label an {br}: davor = Zeile 1, danach (+ evtl. eigene 2. Zeile) = Zeile 2.
+func splitBr(l, l2 string) (string, string) {
+	a, b, ok := strings.Cut(l, BrTag)
+	if !ok {
+		return l, l2
+	}
+	b = strings.TrimSpace(strings.ReplaceAll(b, BrTag, " "))
+	if l2 != "" {
+		b = strings.TrimSpace(b + " " + l2)
+	}
+	return strings.TrimSpace(a), b
+}
+
 func join(a, b string) string {
 	if a != "" && b != "" {
 		return a + " | " + b
@@ -323,8 +339,8 @@ func (e *Engine) build(withBudget bool) Model {
 			hide := b.Style.HideIcon
 			long = b.Style.Scroll > 0
 			if b.Style.ShowLabel {
-				l, l2 := b.Style.Label, b.Style.Label2
-				ol, ol2 := b.On.Label, b.On.Label2
+				l, l2 := splitBr(b.Style.Label, b.Style.Label2)
+				ol, ol2 := splitBr(b.On.Label, b.On.Label2)
 				if !hide { // mit Symbol nur eine Zeile: „Label | Zeile 2“
 					l, ol, l2, ol2 = join(l, l2), join(ol, ol2), "", ""
 				}

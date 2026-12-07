@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"strings"
 
 	"github.com/extruma/kumiki-deck/internal/sprite"
 )
@@ -65,7 +66,7 @@ func PageBudget(pg *Page) Budget {
 		}
 		if lb {
 			full++
-			if !ic && (b.Style.Label2 != "" || b.On.Label2 != "") {
+			if !ic && (b.Style.Label2 != "" || b.On.Label2 != "" || strings.Contains(b.Style.Label+b.On.Label, "{br}")) {
 				full++ // zweite Zeile
 				reduced++
 			}

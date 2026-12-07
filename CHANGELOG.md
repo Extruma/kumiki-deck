@@ -3,6 +3,12 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.6.3 – 2026-12-07
+
+- **Zeilenumbruch `{br}`** in jedem Label: `Szene{br}Gaming` zeigt „Szene“ oben und „Gaming“ darunter.
+  Zwei Zeilen gibt es auf dem Kumiki nur ohne Symbol; mit Symbol werden beide Teile als „Szene | Gaming“
+  in einer Zeile gezeigt (Hinweis im Editor).
+
 ## 0.6.2 – 2026-12-07
 
 - **Einfügen verbessert:** Ist eine Taste ausgewählt – z. B. eine gerade per Klick auf ein leeres Feld

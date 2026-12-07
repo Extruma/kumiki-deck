@@ -411,7 +411,7 @@
   const svgOnly = (b, on) => { const o = b.on || {}; const img = (on && o.image) || (on && o.icon ? '' : b.style.image) || ''; return !!img && KD.isSvg(img); };
   /* Seitenbudget (PROTOCOL.md §3): Statuszeile 1 + je Taste Rechteck + Symbol + Label <= 32 Einträge, <= 4096 Sprite-Pixel. */
   function localBudget(pg) {
-    const t = (pg.buttons || []).map((b) => ({ sym: !b.style.hideIcon && !!deviceSymbol(b, false), lab: b.style.showLabel !== false && !!(b.style.label || '').trim(), l2: !!b.style.hideIcon && !!(b.style.label2 || (b.on && b.on.label2)) }));
+    const t = (pg.buttons || []).map((b) => ({ sym: !b.style.hideIcon && !!deviceSymbol(b, false), lab: b.style.showLabel !== false && !!(b.style.label || '').trim(), l2: !!b.style.hideIcon && !!(b.style.label2 || (b.on && b.on.label2) || /\{br\}/.test((b.style.label || '') + ((b.on && b.on.label) || ''))) }));
     const calc = (dropLab, dropSym) => { let e = 1, px = 0; t.forEach((x) => { const sym = x.sym && !dropSym, lab = x.lab && !(dropLab && x.sym); e += 1 + (sym ? 1 : 0) + (lab ? 1 : 0) + (lab && x.l2 ? 1 : 0); if (sym) px += 256; }); return { entries: e, pixels: px }; };
     const ok = (b) => b.entries <= 32 && b.pixels <= 4096;
     const full = calc(false, false); /* wie die App: Zahlen der vollen Darstellung */
@@ -514,8 +514,11 @@
   function keyEl(b, pg, cw, ch, bud) {
     const full = S.mode === 'full', on = isOn(b), s = b.style, o = b.on || {}, t = S.cfg.theme || {};
     const w = b.colSpan * cw + (b.colSpan - 1) * G.GAP, hh = b.rowSpan * ch + (b.rowSpan - 1) * G.GAP;
-    const label = dynText((on && o.label) || s.label || '', b.status || '');
-    const label2 = dynText((on && o.label2) || s.label2 || '', b.status || '');
+    /* {br} = zweite Zeile (wie engine.splitBr) */
+    const brSplit = (l, l2) => { const i = l.indexOf('{br}'); if (i < 0) return [l, l2]; const b2 = l.slice(i + 4).split('{br}').join(' ').trim(); return [l.slice(0, i).trim(), l2 ? (b2 + ' ' + l2).trim() : b2]; };
+    const [rl, rl2] = brSplit((on && o.label) || s.label || '', (on && o.label2) || s.label2 || '');
+    const label = dynText(rl, b.status || '');
+    const label2 = dynText(rl2, b.status || '');
     const icon = (on && o.icon) || s.icon || '';
     const bg = (on && o.bg) || s.bg || t.bg || '1E1E24', fg = (on && o.fg) || s.fg || t.fg || 'FFFFFF';
     const img = full ? (on && o.image) || s.image || '' : '';
