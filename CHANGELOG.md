@@ -7,7 +7,8 @@ Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-de
 
 - **Neue Lizenz: MIT mit „Commons Clause“.** Kostenlos nutzbar – auch in Unternehmen –, anpassbar und
   kostenlos weitergebbar, aber **nicht verkaufbar** (auch nicht leicht verändert oder als bezahlter Dienst).
-  Erklärung in der README unter „Lizenz“. Versionen bis 0.5.8 bleiben unter MIT.
+  Erklärung in der README unter „Lizenz“. Die Releases 0.5.2 bis 0.5.8 (noch reine MIT-Lizenz) wurden
+  zurückgezogen.
 - Versionsangabe in den Dateieigenschaften der EXE korrigiert.
 
 ## 0.5.8 – 2026-12-07

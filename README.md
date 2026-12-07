@@ -184,5 +184,5 @@ Kumiki Deck ist damit „Source available“, aber nicht Open Source im Sinne de
 Für eine kommerzielle Nutzung, die über das Erlaubte hinausgeht, gerne melden:
 [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de).
 
-Hinweis: Die Versionen 0.5.2 bis 0.5.8 wurden noch unter der reinen MIT-Lizenz veröffentlicht; für diese
-Fassungen gilt weiterhin MIT. Ab Version 0.5.9 gilt MIT mit Commons Clause.
+Hinweis: Die Versionen 0.5.2 bis 0.5.8 standen kurzzeitig unter der reinen MIT-Lizenz und wurden
+zurückgezogen. Ab Version 0.5.9 gilt MIT mit Commons Clause.

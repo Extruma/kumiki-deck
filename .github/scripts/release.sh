@@ -5,8 +5,20 @@
 # Versionen: .github/versions.txt (ältere, mit Commit) + aktuelle Version aus main.go (HEAD).
 set -euo pipefail
 cp CHANGELOG.md /tmp/CHANGELOG.md
+# Zurückgezogene Versionen entfernen (Release und Tag)
+if [ -f .github/withdrawn.txt ]; then
+  grep -v '^#' .github/withdrawn.txt | grep -v '^[[:space:]]*$' | while read -r v; do
+    if gh release view "v$v" >/dev/null 2>&1; then
+      gh release delete "v$v" --yes --cleanup-tag
+      echo "Release v$v gelöscht"
+    elif git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null 2>&1; then
+      git push origin --delete "refs/tags/v$v"
+      echo "Tag v$v gelöscht"
+    fi
+  done
+fi
 cur=$(sed -n 's/^var Version = "\(.*\)"/\1/p' app/cmd/kumikideck/main.go)
-list=$( { grep -v '^#' .github/versions.txt | grep -v '^[[:space:]]*$'; echo "$cur $(git rev-parse HEAD)"; } | sort -t. -k1,1n -k2,2n -k3,3n -u -s -k1,1 )
+list=$( { grep -v '^#' .github/versions.txt | grep -v '^[[:space:]]*$' || true; echo "$cur $(git rev-parse HEAD)"; } | sort -t. -k1,1n -k2,2n -k3,3n -u -s -k1,1 )
 echo "$list" | while read -r v sha; do
   [ -n "$v" ] || continue
   t="v$v"
