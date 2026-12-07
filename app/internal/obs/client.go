@@ -30,6 +30,8 @@ type State struct {
 	Streaming bool   `json:"streaming"`
 	Recording bool   `json:"recording"`
 	Scene     string `json:"scene"`
+	// StreamSince: Startzeit des laufenden Streams (Unix-ms, 0 = kein Stream) für {uptime}.
+	StreamSince int64 `json:"streamSince,omitempty"`
 }
 
 type response struct {
@@ -275,12 +277,18 @@ func (c *Client) disconnect(conn *WSConn) {
 
 func (c *Client) refresh(ctx context.Context) {
 	var st struct {
-		OutputActive bool `json:"outputActive"`
+		OutputActive   bool  `json:"outputActive"`
+		OutputDuration int64 `json:"outputDuration"`
 	}
 	changed := false
 	if d, err := c.Request(ctx, "GetStreamStatus", nil); err == nil && json.Unmarshal(d, &st) == nil {
 		c.mu.Lock()
 		c.state.Streaming = st.OutputActive
+		if st.OutputActive {
+			c.state.StreamSince = time.Now().UnixMilli() - st.OutputDuration
+		} else {
+			c.state.StreamSince = 0
+		}
 		c.mu.Unlock()
 		changed = true
 	}
@@ -358,6 +366,11 @@ func (c *Client) dispatch(raw []byte) {
 		c.mu.Lock()
 		switch e.Type {
 		case "StreamStateChanged":
+			if e.Data.OutputActive && !c.state.Streaming {
+				c.state.StreamSince = time.Now().UnixMilli()
+			} else if !e.Data.OutputActive {
+				c.state.StreamSince = 0
+			}
 			c.state.Streaming = e.Data.OutputActive
 		case "RecordStateChanged":
 			c.state.Recording = e.Data.OutputActive
@@ -520,6 +533,27 @@ func (c *Client) Sources(ctx context.Context, scene string) ([]string, error) {
 	out := make([]string, 0, len(r.Items))
 	for _, it := range r.Items {
 		out = append(out, it.Name)
+	}
+	return out, nil
+}
+
+// Inputs liefert die Namen aller Audio-/Videoeingänge (für die Auswahl „Eingang stumm“).
+func (c *Client) Inputs(ctx context.Context) ([]string, error) {
+	d, err := c.Request(ctx, "GetInputList", nil)
+	if err != nil {
+		return nil, err
+	}
+	var r struct {
+		Inputs []struct {
+			Name string `json:"inputName"`
+		} `json:"inputs"`
+	}
+	if err := json.Unmarshal(d, &r); err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(r.Inputs))
+	for _, i := range r.Inputs {
+		out = append(out, i.Name)
 	}
 	return out, nil
 }

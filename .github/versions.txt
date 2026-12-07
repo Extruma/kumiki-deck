@@ -1,3 +1,4 @@
 # Ältere Versionen: <version> <commit>. Die aktuelle Version liest das Skript aus
 # app/cmd/kumikideck/main.go und baut sie aus dem jeweils neuesten Stand von main.
 # (0.5.2–0.5.8 sind zurückgezogen, siehe withdrawn.txt.)
+0.5.9 8da30939cefd7cbdbcb3f5f424a31803cddba424

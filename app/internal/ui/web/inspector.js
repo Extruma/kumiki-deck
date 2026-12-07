@@ -26,9 +26,16 @@
     http: { cat: 'Web/HTTP', name: 'HTTP-Anfrage', icon: 'link', def: { method: 'POST', url: '', body: '', headers: {} }, f: [{ k: 'method', t: 'select', l: 'Methode', o: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => [m, m]) }, { k: 'url', t: 'text', l: 'Adresse', ph: 'https://…' }, { k: 'body', t: 'area', l: 'Inhalt (optional)' }, { k: 'headers', t: 'headers', l: 'Kopfzeilen' }] },
     page: { cat: 'Navigation', name: 'Seite wechseln', icon: 'next', def: { to: 'next' }, f: [{ k: 'to', t: 'page', l: 'Ziel' }] },
     profile: { cat: 'Navigation', name: 'Profil wechseln', icon: 'folder', def: { to: '' }, f: [{ k: 'to', t: 'profile', l: 'Profil' }] },
-    delay: { cat: 'Pause', name: 'Pause', icon: 'timer', def: { ms: 500 }, f: [{ k: 'ms', t: 'num', l: 'Dauer in Millisekunden', min: 0, max: 10000, step: 50 }] }
+    delay: { cat: 'Pause', name: 'Pause', icon: 'timer', def: { ms: 500 }, f: [{ k: 'ms', t: 'num', l: 'Dauer in Millisekunden', min: 0, max: 10000, step: 50 }] },
+    focus: { cat: 'System', name: 'Fenster nach vorne holen', icon: 'monitor', def: { path: '' }, f: [{ k: 'path', t: 'app', l: 'Programm (Name oder Pfad)', ph: 'Spotify.exe' }] },
+    volume: { cat: 'Medien', name: 'Lautstärke', icon: 'vol-up', def: { path: '', do: 'up', value: 10 }, f: [{ k: 'path', t: 'text', l: 'Programm (leer = Gesamtlautstärke)', ph: 'z. B. Spotify.exe' }, { k: 'do', t: 'select', l: 'Aktion', o: [['up', 'Lauter um …'], ['down', 'Leiser um …'], ['set', 'Setzen auf …'], ['mute', 'Stumm umschalten']] }, { k: 'value', t: 'num', l: 'Prozent', min: 0, max: 100, step: 5, u: '%' }] },
+    'obs.replay': { cat: 'OBS', name: 'Replay-Buffer', icon: 'rec', def: { do: 'save' }, f: [{ k: 'do', t: 'select', l: 'Aktion', o: [['save', 'Replay speichern'], ['toggle', 'Umschalten'], ['start', 'Starten'], ['stop', 'Stoppen']] }] },
+    'obs.vcam': { cat: 'OBS', name: 'Virtuelle Kamera', icon: 'cam', def: { do: 'toggle' }, f: [{ k: 'do', t: 'select', l: 'Aktion', o: DO3 }] },
+    'obs.studio': { cat: 'OBS', name: 'Studio-Modus', icon: 'scene', def: { do: 'toggle' }, f: [{ k: 'do', t: 'select', l: 'Aktion', o: [['toggle', 'Umschalten'], ['on', 'Einschalten'], ['off', 'Ausschalten']] }] },
+    'obs.mute': { cat: 'OBS', name: 'Eingang stumm (Mixer)', icon: 'mic-off', def: { source: '', do: 'toggle' }, f: [{ k: 'source', t: 'input', l: 'Eingang' }, { k: 'do', t: 'select', l: 'Aktion', o: [['toggle', 'Umschalten'], ['mute', 'Stumm'], ['unmute', 'Ton an']] }] },
+    timer: { cat: 'Timer', name: 'Timer / Stoppuhr', icon: 'timer', def: { do: 'toggle', value: 300, name: '' }, f: [{ k: 'value', t: 'num', l: 'Dauer in Sekunden (0 = Stoppuhr)', min: 0, max: 86400, step: 30, u: 's (24 h)' }, { k: 'do', t: 'select', l: 'Aktion', o: DO3 }, { k: 'name', t: 'text', l: 'Name (optional, für mehrere Timer)', ph: 'z. B. pause' }] }
   };
-  const CATS = ['System', 'Medien', 'Mikrofon', 'OBS', 'Home Assistant', 'Web/HTTP', 'Navigation', 'Pause'];
+  const CATS = ['System', 'Medien', 'Mikrofon', 'OBS', 'Home Assistant', 'Web/HTTP', 'Navigation', 'Timer', 'Pause'];
   KD.ACT = ACT;
 
   function summary(a) {
@@ -42,6 +49,10 @@
       case 'obs.scene': return a.scene || 'noch leer';
       case 'url': return a.url; case 'http': return (a.method || '') + ' ' + (a.url || '');
       case 'delay': return (a.ms || 0) + ' ms';
+      case 'volume': return (a.path || 'Gesamt') + ' · ' + (a.do === 'mute' ? 'stumm' : (a.do === 'up' ? '+' : a.do === 'down' ? '−' : '') + (a.value || 0) + ' %');
+      case 'focus': return a.name || a.path || 'noch leer';
+      case 'timer': return a.value ? Math.round(a.value / 60 * 10) / 10 + ' min' : 'Stoppuhr';
+      case 'obs.mute': return a.source || 'noch leer';
       case 'page': return a.to; case 'ha.service': return (a.domain || '') + '.' + (a.service || '') + ' ' + (a.entity || '');
       default: return '';
     }
@@ -200,7 +211,9 @@
     box.appendChild(h('label', { class: 'field' }, h('span', { class: 'lbl' }, 'Label'),
       h('input', { type: 'text', value: t.label || '', 'data-focus': isOn ? 'labelon' : 'label', placeholder: isOn ? 'wie normal: ' + (base.label || '–') : 'Beschriftung', maxlength: '40',
         oninput: (e) => set(() => { t.label = e.target.value; }, 'label' + isOn + b.id) }),
-      h('span', { class: 'hint' }, /\{(viewers|song|title|artist)\}/.test(t.label || '') ? 'Platzhalter werden live ersetzt: {viewers} Zuschauer, {song} „Künstler - Titel“, {title}, {artist} (Spotify). Am Gerät bis 40 Zeichen – passt es nicht, läuft es als Laufschrift (Aussehen → Laufschrift) oder wird gekürzt.' : 'Am Gerät werden die ersten 12 Zeichen gezeigt.' + (t.label && t.label.length > 12 ? ' Dieses Label wird gekürzt.' : '') + ' Platzhalter: {viewers}, {song}, {title}, {artist}.')));
+      h('span', { class: 'hint' }, new RegExp(KD.TAGRE.source).test(t.label || '') ? 'Platzhalter werden live ersetzt (Systemwerte etwa alle 10 s). Am Gerät bis 40 Zeichen – passt es nicht, läuft es als Laufschrift (Aussehen → Laufschrift) oder wird gekürzt.' : 'Am Gerät werden die ersten 12 Zeichen gezeigt.' + (t.label && t.label.length > 12 ? ' Dieses Label wird gekürzt.' : ''))));
+    box.appendChild(h('details', { class: 'tags' }, h('summary', null, 'Platzhalter für Live-Werte'),
+      h('ul', { class: 'small muted' }, ...[['{cpu} {ram} {gpu}', 'Auslastung in %'], ['{volume}', 'Gesamtlautstärke'], ['{volume:Spotify.exe}', 'Lautstärke eines Programms'], ['{ha:sensor.temperatur}', 'Wert aus Home Assistant'], ['{uptime}', 'Laufzeit des OBS-Streams'], ['{timer} {timer:name}', 'Restzeit / Stoppuhr (Aktion „Timer“)'], ['{artist} {title} {song}', 'Spotify (Statusquelle „Spotify spielt“)'], ['{viewers}', 'Zuschauer (Twitch/YouTube)']].map(([c, d]) => h('li', null, h('code', null, c), ' – ', d)))));
     if (base.hideIcon) box.appendChild(h('label', { class: 'field' }, h('span', { class: 'lbl' }, '2. Zeile'),
       h('input', { type: 'text', value: t.label2 || '', placeholder: isOn ? 'wie normal: ' + (base.label2 || '–') : 'optional, z. B. {title}', maxlength: '40',
         oninput: (e) => set(() => { if (e.target.value) t.label2 = e.target.value; else delete t.label2; }, 'label2' + isOn + b.id) }),
@@ -246,7 +259,7 @@
   function onPanel(b) {
     const box = h('div', { class: 'form' });
     const src = b.status || ''; const kind = src.includes(':') ? src.slice(0, src.indexOf(':')) : src; const arg = src.includes(':') ? src.slice(src.indexOf(':') + 1) : '';
-    const kinds = [['', 'Keine (nur Aussehen)'], ['mic.muted', 'Mikrofon stumm'], ['obs.streaming', 'OBS streamt'], ['obs.recording', 'OBS nimmt auf'], ['obs.scene', 'OBS-Szene aktiv'], ['ha.on', 'Home-Assistant-Entität an'], ['twitch.live', 'Twitch-Kanal ist live'], ['youtube.live', 'YouTube-Kanal ist live'], ['spotify.playing', 'Spotify spielt'], ['toggle', 'Interner Umschalter']];
+    const kinds = [['', 'Keine (nur Aussehen)'], ['mic.muted', 'Mikrofon stumm'], ['obs.streaming', 'OBS streamt'], ['obs.recording', 'OBS nimmt auf'], ['obs.scene', 'OBS-Szene aktiv'], ['ha.on', 'Home-Assistant-Entität an'], ['twitch.live', 'Twitch-Kanal ist live'], ['youtube.live', 'YouTube-Kanal ist live'], ['spotify.playing', 'Spotify spielt'], ['timer.running', 'Timer läuft'], ['toggle', 'Interner Umschalter']];
     const sel = h('select', { 'aria-label': 'Statusquelle', onchange: (e) => { const v = e.target.value; set(() => { b.status = v === 'obs.scene' ? 'obs.scene:' + (S.scenes[0] || '') : v === 'ha.on' ? 'ha.on:' + ((S.entities[0] || {}).id || '') : v === 'twitch.live' ? 'twitch.live:' : v === 'youtube.live' ? 'youtube.live:' : v; if (v === 'spotify.playing') { b.on = b.on || {}; if (!b.on.label) b.on.label = '{artist} | {title}'; if (!b.on.bg) b.on.bg = '1DB954'; if (!b.style.icon && !b.style.image) b.style.icon = 'music'; if (!b.style.label) b.style.label = 'Spotify'; if (!b.style.scroll) b.style.scroll = 40; } if (v === 'twitch.live') liveDefaults(b, 'Twitch', '9146FF'); if (v === 'youtube.live') liveDefaults(b, 'YouTube', 'FF0033'); }, null, false); } },
       kinds.map(([v, t]) => h('option', { value: v, selected: v === kind }, t)));
     box.appendChild(KD.field('Statusquelle', sel, 'Woran erkennt die App, dass die Taste „an“ ist?'));
@@ -314,6 +327,12 @@
   function withReload(field, onReload) {
     const btn = h('button', { class: 'btn tiny', type: 'button', title: 'Aus OBS neu laden', 'aria-label': 'Aus OBS neu laden', onclick: onReload }, KD.ico('refresh', 13), 'Neu laden');
     return h('div', { class: 'row', style: 'align-items:flex-end;gap:6px' }, h('div', { style: 'flex:1' }, field), btn);
+  }
+  async function loadInputs(force) {
+    if (!force && S.inputs !== undefined) return;
+    S.inputs = [];
+    try { const r = await KD.api('GET', '/api/obs/inputs'); S.inputs = r.inputs || []; } catch (e) { /* bleibt leer */ }
+    if (S.cfg) KD.renderInspector();
   }
   async function loadSources(scene, force) {
     S.sources = S.sources || {};
@@ -444,7 +463,7 @@
         return KD.field(lbl, h('div', { class: 'row' }, inp, pick), a.name ? 'App: ' + a.name : 'Auch Microsoft-Store-Apps wie Spotify: „App auswählen …“');
       }
       case 'area': return KD.field(lbl, h('textarea', { rows: 3, placeholder: f.ph || '', oninput: (e) => upd(e.target.value) }, a[k] || ''));
-      case 'num': return KD.field(lbl, h('input', { type: 'number', min: f.min, max: f.max, step: f.step || 1, value: a[k] != null ? a[k] : '', oninput: (e) => upd(Math.max(f.min, Math.min(f.max, parseInt(e.target.value || '0', 10) || 0))) }), f.max ? 'Höchstens ' + f.max + ' ms' : null);
+      case 'num': return KD.field(lbl, h('input', { type: 'number', min: f.min, max: f.max, step: f.step || 1, value: a[k] != null ? a[k] : '', oninput: (e) => upd(Math.max(f.min, Math.min(f.max, parseInt(e.target.value || '0', 10) || 0))) }), f.max ? 'Höchstens ' + f.max + ' ' + (f.u || 'ms') : null);
       case 'bool': return KD.switchEl(!!a[k], (v) => set(() => { a[k] = v; }, null, false), lbl);
       case 'select': return KD.field(lbl, h('select', { onchange: (e) => upd(e.target.value) }, f.o.map(([v, t]) => h('option', { value: v, selected: a[k] === v }, t))));
       case 'scene': return withReload(pickOrText(lbl, a[k] || '', S.scenes.map((s) => [s, s]), (v) => { upd(v); if (a.type === 'obs.source') KD.renderInspector(); }, 'OBS nicht verbunden – Name von Hand eintragen oder OBS starten und neu laden.'), () => KD.reloadLists());
@@ -452,6 +471,10 @@
         const sc = a.scene || ''; const list = (S.sources || {})[sc];
         if (sc && list === undefined && S.scenes.length) loadSources(sc);
         return withReload(pickOrText(lbl, a[k] || '', (list || []).map((x) => [x, x]), upd, sc ? 'Quellen werden geladen oder OBS ist nicht verbunden – Name von Hand eintragen.' : 'Erst eine Szene wählen.'), () => { if (sc) loadSources(sc, true); });
+      }
+      case 'input': {
+        if (S.inputs === undefined && S.scenes.length) loadInputs();
+        return withReload(pickOrText(lbl, a[k] || '', (S.inputs || []).map((x) => [x, x]), upd, 'OBS nicht verbunden – Namen des Eingangs aus dem OBS-Mixer eintragen (z. B. Mic/Aux).'), () => loadInputs(true));
       }
       case 'entity': return pickOrText(lbl, a[k] || '', S.entities.map((e) => [e.id, (e.name || e.id) + ' (' + e.id + ')']), upd, 'Home Assistant ist aus oder nicht verbunden – Entitäts-ID von Hand eintragen.');
       case 'page': {

@@ -45,14 +45,16 @@ vorsieht (siehe [Kumiki und Lizenz](#kumiki-und-lizenz)).
 ### Aktionen
 | Bereich | Aktionen |
 | --- | --- |
-| System | Tastenkombination, Text eintippen, Programm oder **Microsoft-Store-App** starten („App auswählen …“), Befehl ausführen |
-| Medien | Play/Pause, Weiter, Zurück, Stopp, Lauter, Leiser, Stumm; Mikrofon stumm/an/umschalten |
-| OBS Studio | Szene wechseln, Quelle ein/aus, Stream und Aufnahme starten/stoppen – Szenen und Quellen per Dropdown |
+| System | Tastenkombination, Text eintippen, Programm oder **Microsoft-Store-App** starten („App auswählen …“), **Fenster nach vorne holen**, Befehl ausführen |
+| Medien | Play/Pause, Weiter, Zurück, Stopp, Lauter, Leiser, Stumm; **Lautstärke gesamt oder pro Programm** (z. B. nur Spotify); Mikrofon stumm/an/umschalten |
+| OBS Studio | Szene wechseln, Quelle ein/aus, Stream und Aufnahme, **Replay speichern**, **virtuelle Kamera**, **Studio-Modus**, **Eingang im Mixer stumm** – Szenen, Quellen und Eingänge per Dropdown |
 | Home Assistant | beliebigen Dienst aufrufen (z. B. Licht schalten), Entitäten per Auswahl |
 | Web | Webseite öffnen, HTTP-Anfrage (Webhooks) |
 | Navigation | Seite oder Profil wechseln, Pause zwischen Aktionen |
+| Timer | Countdown oder Stoppuhr starten/stoppen – Restzeit auf der Taste, Meldung am Kumiki bei Ablauf |
 
-Mehrere Aktionen pro Taste laufen nacheinander (Makros).
+Mehrere Aktionen pro Taste laufen nacheinander (Makros). Platzhalter wie `{cpu}` schreibt man einfach ins
+Label; Systemwerte aktualisieren sich am Kumiki etwa alle 10 Sekunden.
 
 ### Live-Anzeigen auf den Tasten
 | Quelle | Zeigt |
@@ -63,6 +65,11 @@ Mehrere Aktionen pro Taste laufen nacheinander (Makros).
 | **Spotify** | läuft gerade etwas – Standard `{artist} | {title}` als Laufschrift; wahlweise zwei Zeilen, ohne Künstler oder ohne Symbol |
 | **Twitch** | Kanal live – mit `{viewers}` die Zuschauerzahl (Link einfügen genügt) |
 | **YouTube** | Kanal live – mit `{viewers}` die Zuschauerzahl |
+| **PC-Auslastung** | `{cpu}`, `{ram}`, `{gpu}` in Prozent |
+| **Lautstärke** | `{volume}` gesamt, `{volume:Spotify.exe}` pro Programm |
+| **Home-Assistant-Werte** | `{ha:sensor.temperatur}` → z. B. „21.5 °C“ |
+| **OBS** | `{uptime}` – Laufzeit des Streams |
+| **Timer** | `{timer}` – Restzeit oder Stoppuhr; Statusquelle „Timer läuft“ |
 
 ### App und Einrichtung
 - **Einrichtungsassistent:** IP-Adresse des Kumiki eintragen – Widget, Sender, Freigaben und Test laufen

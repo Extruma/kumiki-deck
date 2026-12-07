@@ -200,6 +200,9 @@ func (e *Engine) isOn(s snapshot, key string, b *config.Button) bool {
 	case isLiveStatus(b.Status):
 		live, _, _ := e.liveInfo(b.Status)
 		return live
+	case strings.HasPrefix(b.Status, "timer.running"):
+		_, on := e.ex.timers[timerName(strings.TrimPrefix(strings.TrimPrefix(b.Status, "timer.running"), ":"))]
+		return on
 	case b.Status == "spotify.playing":
 		return e.song != ""
 	case b.Status == "toggle", b.Status == "" && b.Mode == "toggle":

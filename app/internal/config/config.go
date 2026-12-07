@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"math/big"
+	"regexp"
 	"strings"
 
 	"github.com/extruma/kumiki-deck/internal/relay"
@@ -209,6 +210,7 @@ type Action struct {
 	Hidden  bool              `json:"hidden,omitempty"`
 	To      string            `json:"to,omitempty"`
 	MS      int               `json:"ms,omitempty"`
+	Value   int               `json:"value,omitempty"` // volume: Prozent; timer: Sekunden (0 = Stoppuhr)
 }
 
 // Clone liefert eine tiefe Kopie (über JSON; die Konfig ist klein).
@@ -261,6 +263,11 @@ func (c *Config) Entities() []string {
 				if len(b.Status) > 6 && b.Status[:6] == "ha.on:" {
 					add(b.Status[6:])
 				}
+				for _, l := range []string{b.Style.Label, b.Style.Label2, b.On.Label, b.On.Label2} {
+					for _, m := range haTag.FindAllStringSubmatch(l, -1) {
+						add(m[1])
+					}
+				}
 				for _, a := range append(append([]Action{}, b.Tap...), b.TapAlt...) {
 					if a.Type == "ha.service" {
 						add(a.Entity)
@@ -274,6 +281,9 @@ func (c *Config) Entities() []string {
 
 // YouTubeChannels liefert alle in Statusquellen (youtube.live:<kanal>) genutzten Kanäle.
 func (c *Config) YouTubeChannels() []string { return c.statusArgs("youtube.live:") }
+
+// haTag findet Platzhalter {ha:<entity_id>} in Labels.
+var haTag = regexp.MustCompile(`\{ha:([a-z0-9_]+\.[a-z0-9_]+)\}`)
 
 // TwitchLogins liefert alle in Statusquellen (twitch.live:<kanal>) genutzten Kanäle, ohne Duplikate.
 func (c *Config) TwitchLogins() []string { return c.statusArgs("twitch.live:") }

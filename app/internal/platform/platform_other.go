@@ -165,3 +165,8 @@ func (p *otherPlatform) RunTray(TrayCallbacks) error {
 }
 
 func (p *otherPlatform) Quit() { p.quitOnce.Do(func() { close(p.quit) }) }
+
+func (p *otherPlatform) SystemStats() (int, int, int, error) { return 0, 0, -1, ErrUnsupported }
+func (p *otherPlatform) Volume(string) (int, error)          { return 0, ErrUnsupported }
+func (p *otherPlatform) SetVolume(string, string, int) error { return ErrUnsupported }
+func (p *otherPlatform) FocusWindow(string) (bool, error)    { return false, ErrUnsupported }

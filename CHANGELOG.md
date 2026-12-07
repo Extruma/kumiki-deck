@@ -3,6 +3,21 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.6.0 – 2026-12-07
+
+- **Systemwerte auf Tasten:** `{cpu}`, `{ram}`, `{gpu}` (Auslastung in %).
+- **Home-Assistant-Werte:** `{ha:<entity_id>}` zeigt den Zustand mit Einheit, z. B. „21.5 °C“.
+- **OBS:** neue Aktionen Replay speichern/umschalten, virtuelle Kamera, Studio-Modus, Eingang im Mixer
+  stumm (mit Auswahlliste); Platzhalter `{uptime}` für die Stream-Laufzeit.
+- **Lautstärke:** Aktion „Lautstärke“ für die Gesamtlautstärke oder ein einzelnes Programm (lauter, leiser,
+  setzen, stumm); Platzhalter `{volume}` und `{volume:Programm.exe}`.
+- **Timer und Stoppuhr:** Aktion „Timer“ (Dauer in Sekunden, 0 = Stoppuhr, optional mit Namen),
+  Platzhalter `{timer}`, Statusquelle „Timer läuft“, Meldung am Kumiki bei Ablauf.
+- **Fenster nach vorne holen:** Aktion bringt ein laufendes Programm in den Vordergrund (startet es, wenn ein
+  Pfad angegeben ist und es nicht läuft).
+- Liste aller Platzhalter direkt unter dem Label-Feld; Vorschau zeigt die echten Werte.
+- Werte, die sich ständig ändern, laden die Tasten am Kumiki höchstens alle 10 s neu.
+
 ## 0.5.9 – 2026-12-07
 
 - README: Abschnitt „Kumiki und Lizenz“ (Kumiki Deck als Erweiterung für Kevin Chromiks Projekt Kumiki auf Grundlage der Kumiki-Projektlizenz).

@@ -421,14 +421,23 @@
     return n < 1000 ? String(n) : n < 10000 ? f(n / 1000) + 'k' : n < 1e6 ? Math.floor(n / 1000) + 'k' : f(n / 1e6) + 'M';
   }
   /* Platzhalter wie in der App (engine.dynLabel): {viewers}, {song}, {title}, {artist}; Längen wie am Gerät */
+  KD.TAGRE = /\{(viewers|song|title|artist|cpu|ram|gpu|uptime|volume(?::[^{}]+)?|ha:[^{}]+|timer(?::[^{}]+)?)\}/g;
+  const SAMPLE = { cpu: '23 %', ram: '61 %', gpu: '40 %', uptime: '1:05 h', volume: '35 %', ha: '21.5 °C', timer: '4 min' };
   function dynText(l, status) {
     if (!l) return '';
-    const dyn = /\{(viewers|song|title|artist)\}/.test(l);
-    if (l.includes('{viewers}')) l = l.split('{viewers}').join(viewersText(status));
-    if (/\{(song|title|artist)\}/.test(l)) {
-      const song = (S.status && S.status.spotify && S.status.spotify.song) || (S.stateView === 'on' ? 'Künstler - Songtitel' : ''); const i = song.indexOf(' - ');
-      l = l.split('{song}').join(song || '–').split('{title}').join(i >= 0 ? song.slice(i + 3) : (song || '–')).split('{artist}').join(i >= 0 ? song.slice(0, i) : '');
-    }
+    if (!/\{/.test(l)) return l;
+    let dyn = false;
+    const song = (S.status && S.status.spotify && S.status.spotify.song) || (S.stateView === 'on' ? 'Künstler - Songtitel' : ''); const i = song.indexOf(' - ');
+    const tags = (S.status && S.status.tags) || {};
+    l = l.replace(KD.TAGRE, (t, name) => {
+      dyn = true; const base = name.split(':')[0];
+      if (base === 'viewers') return viewersText(status);
+      if (base === 'song') return song || '–';
+      if (base === 'title') return i >= 0 ? song.slice(i + 3) : (song || '–');
+      if (base === 'artist') return i >= 0 ? song.slice(0, i) : '';
+      if (tags[t] !== undefined && !(S.stateView === 'on' && /^[–…]$/.test(tags[t]))) return tags[t];
+      return S.stateView === 'on' ? SAMPLE[base] : '…';
+    });
     return dyn ? [...l].slice(0, 40).join('') : l;
   }
   /* Nachbau von cell() im Widget: gleiche Größen (Schrift 6,5×8 px je Stufe), Symbol-Skalierung,

@@ -53,6 +53,16 @@ func (f *fakeOBS) SetScene(_ context.Context, s string) error {
 	f.mu.Unlock()
 	return nil
 }
+func (f *fakeOBS) Request(_ context.Context, typ string, data any) (json.RawMessage, error) {
+	b, _ := json.Marshal(data)
+	if err := f.rec(typ + " " + string(b)); err != nil {
+		return nil, err
+	}
+	if typ == "GetStudioModeEnabled" {
+		return json.RawMessage(`{"studioModeEnabled":true}`), nil
+	}
+	return json.RawMessage(`{}`), nil
+}
 func (f *fakeOBS) Stream(_ context.Context, do string) error { return f.rec("stream " + do) }
 func (f *fakeOBS) Record(_ context.Context, do string) error { return f.rec("record " + do) }
 func (f *fakeOBS) Source(_ context.Context, sc, so, do string) error {
@@ -610,5 +620,81 @@ func TestHideIconTwoLinesScroll(t *testing.T) {
 	}
 	if b2 := m.Pages[0].B[1]; b2.L != "A | B" || b2.U != "" {
 		t.Fatalf("%+v", b2)
+	}
+}
+
+type fakeHAv struct{}
+
+func (fakeHAv) OnState(string) (bool, bool) { return false, false }
+func (fakeHAv) Value(e string) (string, bool) {
+	if e == "sensor.temp" {
+		return "21.5 °C", true
+	}
+	return "", false
+}
+func (fakeHAv) CallService(context.Context, string, string, string, map[string]any) error { return nil }
+
+func TestExtrasPlaceholders(t *testing.T) {
+	SlowReload = 0
+	defer func() { SlowReload = 10 * time.Second }()
+	e, pf, o, ck := setup(t, func(c *config.Config) {
+		bs := c.Profiles[0].Pages[0].Buttons
+		bs[0].Style.Label = "CPU {cpu}"
+		bs[1].Style.Label = "{ha:sensor.temp}"
+		bs[2].Style.Label = "Vol {volume:spotify.exe}"
+		bs[3].Style.Label = "{timer}"
+		bs[3].Status = "timer.running"
+		bs[4].Style.Label = "{uptime}"
+	})
+	e.ha = fakeHAv{}
+	pf.SetStats(42, 60)
+	o.mu.Lock()
+	o.st = obs.State{Connected: true, Streaming: true, StreamSince: ck.Now().Add(-65 * time.Minute).UnixMilli()}
+	o.mu.Unlock()
+	if err := e.runAction(context.Background(), "standard", config.Action{Type: "timer", Do: "toggle", Value: 300}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 4; i++ {
+		e.poll(context.Background())
+	}
+	m := decode(t, e.Model())
+	got := []string{}
+	for _, b := range m.Pages[0].B[:5] {
+		got = append(got, b.L)
+	}
+	want := []string{"CPU 40 %", "21.5 °C", "Vol 50 %", "5 min", "1:05 h"}
+	if got[0] != "CPU 42 %" || got[1] != want[1] || got[2] != want[2] || got[3] != want[3] || got[4] != want[4] {
+		t.Fatalf("%q", got)
+	}
+	if b := m.Pages[0].B[3]; b.On != 1 {
+		t.Fatal("timer.running muss an sein")
+	}
+	ck.Add(301 * time.Second)
+	e.poll(context.Background())
+	if b := decode(t, e.Model()).Pages[0].B[3]; b.On != 0 || b.L != "–" {
+		t.Fatalf("Timer abgelaufen: %+v", b)
+	}
+	// Aktionen
+	ctx := context.Background()
+	for _, a := range []config.Action{
+		{Type: "volume", Path: "Spotify.exe", Do: "up", Value: 10},
+		{Type: "focus", Path: "Spotify.exe"},
+		{Type: "obs.replay", Do: "save"},
+		{Type: "obs.vcam", Do: "toggle"},
+		{Type: "obs.studio", Do: "toggle"},
+		{Type: "obs.mute", Source: "Mic/Aux", Do: "toggle"},
+	} {
+		if err := e.runAction(ctx, "standard", a); err != nil {
+			t.Fatalf("%s: %v", a.Type, err)
+		}
+	}
+	calls := strings.Join(o.calls, ";")
+	for _, w := range []string{"SaveReplayBuffer", "ToggleVirtualCam", `SetStudioModeEnabled {"studioModeEnabled":false}`, `ToggleInputMute {"inputName":"Mic/Aux"}`} {
+		if !strings.Contains(calls, w) {
+			t.Fatalf("fehlt %s in %s", w, calls)
+		}
+	}
+	if v, _ := pf.Volume("Spotify.exe"); v != 60 {
+		t.Fatalf("Lautstärke %d", v)
 	}
 }

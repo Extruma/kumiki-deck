@@ -51,6 +51,19 @@ type Platform interface {
 	// etwas spielt (aus dem Fenstertitel der Spotify-App; pausiert = "", false).
 	NowPlaying() (song string, playing bool, err error)
 
+	// SystemStats liefert die Auslastung in Prozent: CPU, Arbeitsspeicher und Grafikkarte
+	// (gpu = -1, wenn nicht messbar).
+	SystemStats() (cpu, ram, gpu int, err error)
+	// Volume liefert die Lautstärke in Prozent: app = "" für die Gesamtlautstärke, sonst
+	// ein Programm (z. B. "Spotify.exe"); -1 wenn das Programm gerade keinen Ton hat.
+	Volume(app string) (int, error)
+	// SetVolume ändert die Lautstärke: do = "set" (auf value %), "up"/"down" (um value %),
+	// "mute" (stumm umschalten).
+	SetVolume(app, do string, value int) error
+	// FocusWindow holt das Fenster eines laufenden Programms (z. B. "Spotify.exe") nach
+	// vorne; false, wenn das Programm kein sichtbares Fenster hat.
+	FocusWindow(exe string) (bool, error)
+
 	// Autostart für den aktuellen Nutzer (Windows: HKCU\...\Run, Wert "KumikiDeck").
 	Autostart() (bool, error)
 	SetAutostart(enabled bool, exePath string) error

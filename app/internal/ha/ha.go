@@ -48,6 +48,7 @@ type Client struct {
 	token    string
 	entities []string
 	states   map[string]string
+	units    map[string]string
 	ok       bool
 	lastErr  string
 	onChange func()
@@ -60,7 +61,7 @@ func New(log *logx.Logger) *Client {
 		log = logx.Discard()
 	}
 	return &Client{log: log, http: &http.Client{Timeout: 5 * time.Second},
-		states: map[string]string{}, wake: make(chan struct{}, 1)}
+		states: map[string]string{}, units: map[string]string{}, wake: make(chan struct{}, 1)}
 }
 
 // Configure setzt Adresse, Token und die zu beobachtenden Entitäten.
@@ -93,6 +94,21 @@ func (c *Client) Status() (enabled, ok bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.enabled, c.ok
+}
+
+// Value liefert den Zustand einer Entität als Text, mit Einheit (z. B. "21.5 °C"), und ob
+// er bekannt ist.
+func (c *Client) Value(entity string) (string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s, ok := c.states[entity]
+	if !ok {
+		return "", false
+	}
+	if u := c.units[entity]; u != "" {
+		s += " " + u
+	}
+	return s, true
 }
 
 // OnState liefert, ob die Entität „an“ ist (on/open/playing/home) und ob der Zustand bekannt ist.
@@ -215,6 +231,7 @@ type stateJSON struct {
 	State      string `json:"state"`
 	Attributes struct {
 		FriendlyName string `json:"friendly_name"`
+		Unit         string `json:"unit_of_measurement"`
 	} `json:"attributes"`
 }
 
@@ -228,8 +245,9 @@ func (c *Client) refreshEntity(ctx context.Context, id string) {
 		return
 	}
 	c.mu.Lock()
-	changed := c.states[id] != s.State
+	changed := c.states[id] != s.State || c.units[id] != s.Attributes.Unit
 	c.states[id] = s.State
+	c.units[id] = s.Attributes.Unit
 	c.mu.Unlock()
 	if changed {
 		c.notify()

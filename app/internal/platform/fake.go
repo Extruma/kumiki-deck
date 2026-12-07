@@ -16,6 +16,8 @@ type Fake struct {
 	muted      bool
 	foreground string
 	song       string
+	cpu, ram   int
+	volume     map[string]int
 	autostart  bool
 	err        error
 	quit       chan struct{}
@@ -99,6 +101,55 @@ func (f *Fake) SetMicMuted(muted bool) error {
 	f.mu.Unlock()
 	return nil
 }
+
+// SetStats setzt simulierte Auslastung.
+func (f *Fake) SetStats(cpu, ram int) { f.mu.Lock(); f.cpu, f.ram = cpu, ram; f.mu.Unlock() }
+
+// SystemStats liefert die simulierten Werte (GPU nicht messbar).
+func (f *Fake) SystemStats() (int, int, int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.cpu, f.ram, -1, nil
+}
+
+// Volume liefert die simulierte Lautstärke (Standard 50 %).
+func (f *Fake) Volume(app string) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if v, ok := f.volume[app]; ok {
+		return v, nil
+	}
+	return 50, nil
+}
+
+// SetVolume protokolliert den Aufruf und ändert die simulierte Lautstärke.
+func (f *Fake) SetVolume(app, do string, value int) error {
+	if err := f.rec("volume %s %s %d", app, do, value); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.volume == nil {
+		f.volume = map[string]int{}
+	}
+	v, ok := f.volume[app]
+	if !ok {
+		v = 50
+	}
+	switch do {
+	case "set":
+		v = value
+	case "up":
+		v += value
+	case "down":
+		v -= value
+	}
+	f.volume[app] = max(0, min(100, v))
+	return nil
+}
+
+// FocusWindow protokolliert den Aufruf.
+func (f *Fake) FocusWindow(exe string) (bool, error) { return true, f.rec("focus %s", exe) }
 
 // SetSong setzt den simulierten Spotify-Titel ("" = nichts läuft).
 func (f *Fake) SetSong(s string) { f.mu.Lock(); f.song = s; f.mu.Unlock() }

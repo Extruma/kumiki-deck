@@ -46,6 +46,7 @@ type OBSInfo interface {
 	State() obs.State
 	Scenes(ctx context.Context) ([]string, error)
 	Sources(ctx context.Context, scene string) ([]string, error)
+	Inputs(ctx context.Context) ([]string, error)
 }
 
 // HAInfo ist der von der UI genutzte Teil des HA-Clients.
@@ -154,6 +155,7 @@ func (u *UI) Handler() http.Handler {
 	m.HandleFunc("GET /assets/{id}", u.asset)
 	m.HandleFunc("GET /api/obs/scenes", u.obsScenes)
 	m.HandleFunc("GET /api/obs/sources", u.obsSources)
+	m.HandleFunc("GET /api/obs/inputs", u.obsInputs)
 	m.HandleFunc("GET /api/ha/entities", u.haEntities)
 	m.HandleFunc("POST /api/autostart", u.autostart)
 	m.HandleFunc("GET /api/log", func(w http.ResponseWriter, r *http.Request) {
@@ -327,6 +329,7 @@ func (u *UI) status(w http.ResponseWriter, r *http.Request) {
 		"update":        u.updateInfo(),
 		"widget":        u.widgetState(),
 		"spotify":       map[string]string{"song": es.Song},
+		"tags":          u.Engine.TagValues(),
 		"os":            runtime.GOOS,
 		"relay":         relaySt,
 		"sender":        senderSt,
@@ -704,6 +707,19 @@ func (u *UI) obsSources(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, map[string]any{"sources": src})
+}
+
+// obsInputs: GET /api/obs/inputs → Eingänge (Mikrofon, Desktop-Audio …) für „Eingang stumm“.
+func (u *UI) obsInputs(w http.ResponseWriter, r *http.Request) {
+	in := []string{}
+	if u.OBS != nil && u.OBS.State().Connected {
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		if s, err := u.OBS.Inputs(ctx); err == nil {
+			in = s
+		}
+	}
+	writeJSON(w, 200, map[string]any{"inputs": in})
 }
 
 func (u *UI) haEntities(w http.ResponseWriter, r *http.Request) {

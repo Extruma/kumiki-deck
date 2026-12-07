@@ -248,6 +248,8 @@ func validateStatus(path, s string) error {
 		return nil
 	case strings.HasPrefix(s, "twitch.live:") && TwitchLogin.MatchString(s[len("twitch.live:"):]):
 		return nil
+	case s == "timer.running", strings.HasPrefix(s, "timer.running:") && len(s) > len("timer.running:"):
+		return nil
 	case strings.HasPrefix(s, "youtube.live:") && youTubeChannel.MatchString(s[len("youtube.live:"):]):
 		return nil
 	}
@@ -308,6 +310,41 @@ func validateAction(path string, a *Action, pageIDs, profIDs map[string]bool) er
 		}
 		if !oneOf(a.Do, "toggle", "show", "hide") {
 			return verr(path+".do", "„do“ muss toggle, show oder hide sein")
+		}
+	case "obs.replay":
+		if !oneOf(a.Do, "toggle", "start", "stop", "save") {
+			return verr(path+".do", "„do“ muss toggle, start, stop oder save sein")
+		}
+	case "obs.vcam":
+		if !oneOf(a.Do, "toggle", "start", "stop") {
+			return verr(path+".do", "„do“ muss toggle, start oder stop sein")
+		}
+	case "obs.studio":
+		if !oneOf(a.Do, "toggle", "on", "off") {
+			return verr(path+".do", "„do“ muss toggle, on oder off sein")
+		}
+	case "obs.mute":
+		if err := need("source", a.Source, "Eingang (z. B. Mikrofon/AUX)"); err != nil {
+			return err
+		}
+		if !oneOf(a.Do, "toggle", "mute", "unmute") {
+			return verr(path+".do", "„do“ muss toggle, mute oder unmute sein")
+		}
+	case "volume":
+		if !oneOf(a.Do, "set", "up", "down", "mute") {
+			return verr(path+".do", "„do“ muss set, up, down oder mute sein")
+		}
+		if a.Value < 0 || a.Value > 100 {
+			return verr(path+".value", "Lautstärke muss zwischen 0 und 100 %% liegen")
+		}
+	case "focus":
+		return need("path", a.Path, "Programm")
+	case "timer":
+		if !oneOf(a.Do, "toggle", "start", "stop") {
+			return verr(path+".do", "„do“ muss toggle, start oder stop sein")
+		}
+		if a.Value < 0 || a.Value > 86400 {
+			return verr(path+".value", "Timer muss zwischen 0 und 86400 Sekunden liegen")
 		}
 	case "ha.service":
 		if err := need("domain", a.Domain, "Domain"); err != nil {

@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -42,6 +43,7 @@ var (
 // OBS ist der von der Engine genutzte Teil des OBS-Clients.
 type OBS interface {
 	State() obs.State
+	Request(ctx context.Context, typ string, data any) (json.RawMessage, error)
 	SetScene(ctx context.Context, scene string) error
 	Stream(ctx context.Context, do string) error
 	Record(ctx context.Context, do string) error
@@ -51,6 +53,7 @@ type OBS interface {
 // HA ist der von der Engine genutzte Teil des Home-Assistant-Clients.
 type HA interface {
 	OnState(entity string) (on, known bool)
+	Value(entity string) (string, bool)
 	CallService(ctx context.Context, domain, service, entity string, data map[string]any) error
 }
 
@@ -135,6 +138,7 @@ type Engine struct {
 	warned        map[string]bool // Log-Warnungen nur einmal je Anlass
 	twitchSig     string          // zuletzt ins Modell geschriebene dynamische Labels ({viewers}, {song} …)
 	song          string          // Spotify: „Künstler - Titel“ ("" = nichts läuft)
+	ex            extras          // Systemwerte, Lautstärke, Timer (extras.go)
 	songTick      int
 }
 
@@ -262,26 +266,17 @@ func (e *Engine) twitchLabelSig(cfg *config.Config) string {
 	return sb.String()
 }
 
-// Platzhalter in Labels: {viewers} (Twitch/YouTube), {song} („Künstler - Titel“),
-// {title} und {artist} (laufender Spotify-Titel).
-var dynTags = []string{"{viewers}", "{song}", "{title}", "{artist}"}
+// Platzhalter in Labels: {viewers} (Twitch/YouTube), {song}, {title}, {artist} (Spotify),
+// {cpu}, {ram}, {gpu}, {volume}, {volume:<programm.exe>}, {ha:<entity_id>}, {uptime} (OBS),
+// {timer} bzw. {timer:<name>}.
+var tagRe = regexp.MustCompile(`\{(viewers|song|title|artist|cpu|ram|gpu|uptime|volume(?::[^{}]+)?|ha:[^{}]+|timer(?::[^{}]+)?)\}`)
 
-func hasTag(l string) bool {
-	for _, t := range dynTags {
-		if strings.Contains(l, t) {
-			return true
-		}
-	}
-	return false
-}
+func hasTag(l string) bool { return strings.Contains(l, "{") && tagRe.MatchString(l) }
 
 // dynLabel ersetzt die Platzhalter eines Labels.
 func (e *Engine) dynLabel(l, status string) string {
 	if !hasTag(l) {
 		return l
-	}
-	if strings.Contains(l, ViewersTag) {
-		l = strings.ReplaceAll(l, ViewersTag, e.viewersText(status))
 	}
 	e.mu.Lock()
 	song := e.song
@@ -293,7 +288,20 @@ func (e *Engine) dynLabel(l, status string) string {
 	if song == "" {
 		song, title = "–", "–"
 	}
-	return strings.NewReplacer("{song}", song, "{title}", title, "{artist}", artist).Replace(l)
+	return tagRe.ReplaceAllStringFunc(l, func(t string) string {
+		name, arg, _ := strings.Cut(t[1:len(t)-1], ":")
+		switch name {
+		case "viewers":
+			return e.viewersText(status)
+		case "song":
+			return song
+		case "title":
+			return title
+		case "artist":
+			return artist
+		}
+		return e.extraText(name, arg)
+	})
 }
 
 // ViewersTag wird in Labels durch die Zuschauerzahl ersetzt.
@@ -406,6 +414,7 @@ func (e *Engine) poll(ctx context.Context) {
 		}
 	}
 	e.mu.Unlock()
+	e.pollExtras(ctx)
 	if profile {
 		e.Reload()
 	} else if songChanged {
@@ -773,6 +782,30 @@ func (e *Engine) runAction(ctx context.Context, pid string, a config.Action) err
 		default:
 			return e.obs.Source(ctx, a.Scene, a.Source, a.Do)
 		}
+	case "obs.replay", "obs.vcam", "obs.studio", "obs.mute":
+		if e.obs == nil {
+			return obs.ErrNotConnected
+		}
+		return e.obsExtra(ctx, a)
+	case "volume":
+		err := plat(func() error { return e.plat.SetVolume(a.Path, a.Do, a.Value) })
+		if err == nil {
+			e.refreshVolumes(true)
+		}
+		return err
+	case "focus":
+		var ok bool
+		err := plat(func() (err error) { ok, err = e.plat.FocusWindow(a.Path); return })
+		if err == nil && !ok {
+			if strings.ContainsAny(a.Path, `\/`) { // nicht offen → starten
+				return plat(func() error { return e.plat.Launch(a.Path, a.Args) })
+			}
+			return fmt.Errorf("%s ist nicht geöffnet", a.Path)
+		}
+		return err
+	case "timer":
+		e.timerAction(a)
+		return nil
 	case "ha.service":
 		if e.ha == nil {
 			return ha.ErrDisabled
