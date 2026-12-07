@@ -100,6 +100,7 @@ type UI struct {
 	Sprites     *sprite.Cache   // für /api/sprite?asset=
 	Update      *update.Checker // darf nil sein
 	Restart     func()          // beendet die App und startet die (neue) EXE; nil = nicht möglich
+	Senders     *sender.Group   // Sender weiterer Kumikis (darf nil sein)
 
 	auth uiAuth
 
@@ -157,6 +158,12 @@ func (u *UI) Handler() http.Handler {
 	m.HandleFunc("GET /api/obs/sources", u.obsSources)
 	m.HandleFunc("GET /api/obs/inputs", u.obsInputs)
 	m.HandleFunc("GET /api/running", u.running)
+	m.HandleFunc("GET /api/backups", u.backups)
+	m.HandleFunc("POST /api/backups", u.backupNow)
+	m.HandleFunc("POST /api/backups/restore", u.backupRestore)
+	m.HandleFunc("GET /api/report", u.report)
+	m.HandleFunc("POST /api/kumikis", u.kumikiSave)
+	m.HandleFunc("POST /api/kumikis/remove", u.kumikiRemove)
 	m.HandleFunc("GET /api/ha/entities", u.haEntities)
 	m.HandleFunc("POST /api/autostart", u.autostart)
 	m.HandleFunc("GET /api/log", func(w http.ResponseWriter, r *http.Request) {
@@ -288,6 +295,7 @@ func (u *UI) putConfig(w http.ResponseWriter, r *http.Request) {
 	// Relais, Sender und Kumiki-Adresse haben eigene Endpunkte; eine (evtl. ältere) Kopie
 	// aus dem Editor darf sie nicht zurücksetzen.
 	c.Relay, c.Sender, c.Device.Kumiki, c.Device.KumikiPass, c.UI.PassHash = cur.Relay, cur.Sender, cur.Device.Kumiki, cur.Device.KumikiPass, cur.UI.PassHash
+	c.Kumikis = cur.Kumikis // weitere Kumikis: eigene Endpunkte (/api/kumikis)
 	c.Unmask(cur)
 	if c.Device.Port != cur.Device.Port || c.UI.Port != cur.UI.Port {
 		u.Log.Infof("Port geändert – wirkt nach einem Neustart der App")
@@ -319,6 +327,7 @@ func (u *UI) status(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{
 		"device":        u.Device.Status(),
+		"kumikis":       u.kumikiStatus(),
 		"obs":           obsSt,
 		"ha":            map[string]bool{"enabled": haEn, "ok": haOK},
 		"twitch":        u.twitchStatus(),
@@ -328,6 +337,7 @@ func (u *UI) status(w http.ResponseWriter, r *http.Request) {
 		"page":          map[string]any{"profile": es.PageProfile, "index": es.PageIndex},
 		"version":       u.Version,
 		"update":        u.updateInfo(),
+		"winget":        IsWinget(u.ExePath),
 		"widget":        u.widgetState(),
 		"spotify":       map[string]string{"song": es.Song},
 		"tags":          u.Engine.TagValues(),
@@ -806,6 +816,9 @@ func (u *UI) importCfg(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.KeepSecrets(cur)
+	if _, err := u.Store.Backup("vor-import"); err != nil {
+		u.Log.Errorf("Sicherung vor Import: %v", err)
+	}
 	u.saveAndRespond(w, c)
 }
 
@@ -814,6 +827,12 @@ func (u *UI) updateInfo() update.Info {
 		return update.Info{}
 	}
 	return u.Update.Info()
+}
+
+// IsWinget meldet, ob die EXE über winget installiert wurde (portable Paket unter
+// %LOCALAPPDATA%\Microsoft\WinGet\Packages\…).
+func IsWinget(exe string) bool {
+	return strings.Contains(strings.ToLower(strings.ReplaceAll(exe, "/", `\`)), `\microsoft\winget\packages\`)
 }
 
 // updateCheck: POST /api/update/check → jetzt nach einer neuen Version suchen.

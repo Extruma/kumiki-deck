@@ -122,16 +122,19 @@ func pick(over, base string) string {
 }
 
 // Model liefert das Modell für das Gerät als JSON (≤ 30 KiB).
-func (e *Engine) Model() []byte { return e.modelJSON(false) }
+func (e *Engine) Model() []byte { return e.modelJSON(false, "") }
+
+// ModelFor liefert das Modell für einen bestimmten Kumiki ("" = Haupt-Kumiki).
+func (e *Engine) ModelFor(dev string) []byte { return e.modelJSON(false, dev) }
 
 // ModelUI liefert das Modell für die UI (zusätzlich budget je Seite).
-func (e *Engine) ModelUI() []byte { return e.modelJSON(true) }
+func (e *Engine) ModelUI() []byte { return e.modelJSON(true, "") }
 
 // BuildModel liefert das Modell als Struktur (ohne Größenprüfung).
-func (e *Engine) BuildModel(withBudget bool) Model { return e.build(withBudget) }
+func (e *Engine) BuildModel(withBudget bool) Model { return e.build(withBudget, "") }
 
-func (e *Engine) modelJSON(withBudget bool) []byte {
-	m := e.build(withBudget)
+func (e *Engine) modelJSON(withBudget bool, dev string) []byte {
+	m := e.build(withBudget, dev)
 	b, err := json.Marshal(m)
 	if err != nil { // kann bei diesen Typen nicht passieren
 		return []byte(`{"v":2,"pages":[],"icons":{}}`)
@@ -263,14 +266,15 @@ func (e *Engine) iconKey(icon, image, fg string, icons map[string]sprite.Sprite)
 	return key
 }
 
-func (e *Engine) build(withBudget bool) Model {
+func (e *Engine) build(withBudget bool, dev string) Model {
 	cfg := e.store.Current()
 	s := e.snap()
 
 	e.mu.Lock()
-	p, idx := e.current(cfg)
+	p, idx := e.currentFor(cfg, dev)
+	d := e.ds(dev)
 	m := Model{
-		V: 2, Seq: e.seq, Ac: color(cfg.Theme.Accent, "F57A1F"), Snd: b2i(cfg.General.ClickSound), Pg: idx, Pn: Truncate(p.Name, 16), Hk: b2i(cfg.General.Portrait), J: e.jump, JN: e.jumpN,
+		V: 2, Seq: e.seq, Ac: color(cfg.Theme.Accent, "F57A1F"), Snd: b2i(cfg.General.ClickSound), Pg: idx, Pn: Truncate(p.Name, 16), Hk: b2i(cfg.General.Portrait), J: d.jump, JN: d.jumpN,
 		St:    ModelStatus{M: b2i(e.micSupported && e.mic), L: b2i(s.streaming), R: b2i(s.recording)},
 		Pages: make([]ModelPage, 0, len(p.Pages)),
 		Icons: map[string]sprite.Sprite{},
@@ -286,17 +290,18 @@ func (e *Engine) build(withBudget bool) Model {
 			h.pages = append(h.pages, hp)
 		}
 		if e.hist == nil {
-			e.hist = map[int64]histModel{}
+			e.hist = map[string]histModel{}
 		}
-		e.hist[e.seq] = h
-		for len(e.hist) > 8 { // nur die jüngsten behalten
-			var min int64 = -1
-			for k := range e.hist {
-				if min < 0 || k < min {
-					min = k
+		h.seq = e.seq
+		e.hist[histKey(dev, e.seq)] = h
+		for len(e.hist) > 16 { // nur die jüngsten behalten
+			old, oldSeq := "", int64(-1)
+			for k, v := range e.hist {
+				if oldSeq < 0 || v.seq < oldSeq {
+					old, oldSeq = k, v.seq
 				}
 			}
-			delete(e.hist, min)
+			delete(e.hist, old)
 		}
 	}
 	ons := map[string]bool{}
@@ -377,22 +382,35 @@ func (e *Engine) build(withBudget bool) Model {
 }
 
 // SenderValue liefert den Wert eines Ereignisses für den lokalen Sender (sender.Source).
-func (e *Engine) SenderValue(kind string) string {
+func (e *Engine) SenderValue(kind string) string { return e.SenderValueFor("", kind) }
+
+// SenderValueFor liefert den Ereigniswert für einen bestimmten Kumiki.
+func (e *Engine) SenderValueFor(dev, kind string) string {
 	if kind == sender.KindReload {
 		return sender.EncodeReload(e.Seq())
 	}
-	v, _ := e.state()
+	v, _ := e.stateFor(dev)
 	return v
 }
 
 // state liefert das Zustandsereignis und eine Signatur für die Änderungserkennung.
 func (e *Engine) state() (string, string) {
+	v, sig := e.stateFor("")
+	for _, k := range e.store.Current().Kumikis {
+		_, s2 := e.stateFor(k.ID)
+		sig += "|" + s2
+	}
+	return v, sig
+}
+
+func (e *Engine) stateFor(dev string) (string, string) {
 	cfg := e.store.Current()
 	s := e.snap()
 	now := e.now()
 
 	e.mu.Lock()
-	p, idx := e.current(cfg)
+	p, idx := e.currentFor(cfg, dev)
+	d := e.ds(dev)
 	st := sender.State{Seq: e.seq, Mic: e.micSupported && e.mic, Live: s.streaming, Rec: s.recording,
 		On: map[int]string{}, CurPage: idx}
 	for pi := range p.Pages {
@@ -407,17 +425,17 @@ func (e *Engine) state() (string, string) {
 		st.On[pi] = string(bits)
 	}
 	fbN, msgN := 0, 0
-	if e.fb != nil && now.Sub(e.fbAt) <= FeedbackWindow {
-		st.Feedback = append([]int(nil), e.fb...)
-		fbN = e.fbN
+	if d.fb != nil && now.Sub(d.fbAt) <= FeedbackWindow {
+		st.Feedback = append([]int(nil), d.fb...)
+		fbN = d.fbN
 	}
 	if e.msg != "" && now.Sub(e.msgAt) <= MsgDuration {
 		st.Msg = e.msg
 		msgN = e.msgN
 	}
-	if e.jumpN > 0 && now.Sub(e.jumpAt) <= FeedbackWindow {
-		j := e.jump
-		st.Jump, st.JumpN = &j, e.jumpN
+	if d.jumpN > 0 && now.Sub(d.jumpAt) <= FeedbackWindow {
+		j := d.jump
+		st.Jump, st.JumpN = &j, d.jumpN
 	}
 	e.mu.Unlock()
 	v := sender.EncodeState(st)
@@ -426,6 +444,7 @@ func (e *Engine) state() (string, string) {
 
 // histModel merkt sich, welche Taste in einem ausgelieferten Modell wo lag.
 type histModel struct {
+	seq   int64
 	prof  string
 	pages []histPage
 }
@@ -434,3 +453,13 @@ type histPage struct {
 	id    string
 	cells map[int]string // Zelle → Tasten-ID
 }
+
+// SourceFor liefert die Wertequelle des lokalen Senders eines weiteren Kumiki.
+func (e *Engine) SourceFor(dev string) sender.Source { return devSource{e, dev} }
+
+type devSource struct {
+	e   *Engine
+	dev string
+}
+
+func (d devSource) SenderValue(kind string) string { return d.e.SenderValueFor(d.dev, kind) }

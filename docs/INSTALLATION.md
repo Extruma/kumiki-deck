@@ -62,6 +62,28 @@ Ein Klick öffnet **Einstellungen → Updates**:
   installiert **Widget aktualisieren** es und richtet Sender und Freigaben automatisch neu ein (die
   Kumiki-Firmware setzt beides bei jedem Widget-Update zurück). Reihenfolge also: erst App, dann Widget.
 
+Vor jedem App-Update sichert die App die Konfiguration automatisch (siehe unten). Installation und
+Updates über winget: [WINGET.md](WINGET.md).
+
+## Mehrere Kumikis an einem PC
+
+Unter **Einstellungen → Kumiki koppeln → Automatisch** gibt es unten „Weitere Kumikis an diesem PC“:
+Name, IP-Adresse, Profil (oder „wie Haupt-Kumiki“) und ggf. das Passwort der Geräteseite eintragen,
+**Hinzufügen**, dann **Einrichten**. Die App installiert das Widget, koppelt einen eigenen Sender und
+trägt die Freigaben ein. Jeder Kumiki blättert unabhängig; Tastendrücke führen die Tasten seines
+Profils aus. Die App erkennt die Geräte an ihrer IP-Adresse – am besten im Router eine feste IP
+für jeden Kumiki vergeben.
+
+## Sicherungen und Fehlerbericht
+
+- Die App sichert die Konfiguration automatisch vor jedem Update, Import, jeder Einrichtung und
+  jeder Wiederherstellung (die letzten 10, Ordner `%APPDATA%\KumikiDeck\backups`).
+  **Einstellungen → Export, Import & Sicherung** zeigt sie; „Zurückholen“ stellt eine wieder her,
+  „Jetzt sichern“ legt eine an. Zugangsdaten (Passwörter, Tokens) bleiben dabei die aktuellen.
+- **Einstellungen → Protokoll & Fehlerbericht → Fehlerbericht herunterladen** erzeugt eine Textdatei
+  mit Version, Status, Warnungen, Protokoll und der Konfiguration ohne Geheimnisse. Die Datei bitte
+  an [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de) schicken.
+
 ## 5. Ausrichtung
 
 Hochkant ist Standard. Für einen quer liegenden Kumiki (z. B. in einer Halterung) oben in der Vorschau auf **Quer** umschalten – alle Seiten

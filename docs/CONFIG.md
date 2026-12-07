@@ -40,6 +40,9 @@ Schreiben atomar (temp + rename), vorher Backup `config.json.bak`.
 
 ## Felder
 
+- `kumikis`: weitere Kumikis an diesem PC (höchstens 8), je `{id, name, ip, profile, pass, sender}`.
+  `profile` leer = gleiches Profil wie der Haupt-Kumiki. Die Geräte werden an der IP-Adresse erkannt.
+  Wird nur über die Einstellungen (`/api/kumikis`) geändert, nicht über „Speichern“ der Tasten.
 - `profiles[].match`: Liste von Prozessnamen (z. B. `["obs64.exe"]`); ist eines im
   Vordergrund, wird das Profil automatisch aktiv (Windows). Leer = nur manuell.
 - `pages[].rows` 1–3, `cols` 1–5. Tasten dürfen sich nicht überlappen und nicht über das

@@ -157,6 +157,10 @@ func (u *UI) kumiki(ip string) (*widgetup.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.Password = u.Store.Current().Device.KumikiPass
+	cfg := u.Store.Current()
+	c.Password = cfg.Device.KumikiPass
+	if id := cfg.KumikiByIP(ip); id != "" { // weiterer Kumiki: eigenes Passwort
+		c.Password = cfg.Kumiki(id).Pass
+	}
 	return c, nil
 }

@@ -4,6 +4,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"regexp"
 	"strings"
@@ -56,6 +57,8 @@ func checkColor(path, s string, allowEmpty bool) error {
 }
 
 // Validate prüft die Konfiguration. Der erste Fehler wird zurückgegeben.
+var kumikiIDRe = regexp.MustCompile(`^k[0-9]{1,2}$`)
+
 func (c *Config) Validate() error {
 	if c.Version != 1 { // 0.2 ändert das Format nur additiv (relay, sender) → weiter Version 1
 		return verr("version", "Version %d wird nicht unterstützt (erwartet: 1)", c.Version)
@@ -71,6 +74,20 @@ func (c *Config) Validate() error {
 	}
 	if len(c.Device.Token) < 16 {
 		return verr("device.token", "Token muss mindestens 16 Zeichen lang sein")
+	}
+	if len(c.Kumikis) > 8 {
+		return verr("kumikis", "Höchstens 8 weitere Kumikis")
+	}
+	kids, kips := map[string]bool{}, map[string]bool{}
+	for i, k := range c.Kumikis {
+		f := fmt.Sprintf("kumikis[%d]", i)
+		if !kumikiIDRe.MatchString(k.ID) || kids[k.ID] {
+			return verr(f+".id", "Ungültige oder doppelte ID %q", k.ID)
+		}
+		if net.ParseIP(k.IP) == nil || kips[k.IP] || k.IP == c.Device.Kumiki {
+			return verr(f+".ip", "Ungültige oder doppelte IP-Adresse %q", k.IP)
+		}
+		kids[k.ID], kips[k.IP] = true, true
 	}
 	if strings.ContainsAny(c.Device.Token, " \t\r\n&?#") {
 		return verr("device.token", "Token enthält unzulässige Zeichen")

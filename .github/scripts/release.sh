@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Legt für jede Version ohne Release eins an (Tag v<version> wird dabei erzeugt):
-# kumikideck-<v>.exe, extruma-deck-widget-<v>.zip, SHA256SUMS-<v>.txt und die Änderungen
+# kumikideck-<v>.exe, extruma-deck-widget-<v>.zip, SHA256SUMS-<v>.txt, winget-manifest-<v>.zip und die Änderungen
 # aus CHANGELOG.md (Abschnitt "## <version> …").
 # Versionen: .github/versions.txt (ältere, mit Commit) + aktuelle Version aus main.go (HEAD).
 set -euo pipefail
@@ -33,6 +33,9 @@ echo "$list" | while read -r v sha; do
     go build -trimpath -ldflags "-H windowsgui -s -w -X main.Version=$v" -o "$out/kumikideck-$v.exe" ./cmd/kumikideck)
   cp "$dir/app/internal/widgetup/extruma-deck.zip" "$out/extruma-deck-widget-$v.zip"
   (cd "$out" && sha256sum -- * > "SHA256SUMS-$v.txt")
+  # winget-Manifeste (für microsoft/winget-pkgs)
+  bash .github/scripts/winget.sh "$v" "$out/kumikideck-$v.exe" "/tmp/winget-$v" >/dev/null
+  (cd "/tmp/winget-$v" && zip -q "$out/winget-manifest-$v.zip" ./*.yaml)
   notes="/tmp/notes-$v.md"
   awk -v v="$v" 'index($0, "## " v " ") == 1 { f = 1; next } /^## / && f { exit } f' /tmp/CHANGELOG.md > "$notes"
   [ -s "$notes" ] || echo "Änderungen: siehe CHANGELOG.md" > "$notes"
@@ -41,4 +44,5 @@ echo "$list" | while read -r v sha; do
   gh release create "$t" "$out"/* --target "$sha" --title "Kumiki Deck $v" --notes-file "$notes"
   git worktree remove --force "$dir"
   echo "Release $t angelegt"
+  [ -z "${GITHUB_OUTPUT:-}" ] || echo "created=$v" >> "$GITHUB_OUTPUT"
 done

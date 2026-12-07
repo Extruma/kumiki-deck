@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -120,20 +121,15 @@ type Engine struct {
 	toggles       map[string]bool
 	confirmKey    string
 	confirmAt     time.Time
-	fb            []int // [seite, zelle, 1|0] der letzten Taste
-	fbAt          time.Time
-	fbN           int // zählt Rückmeldungen (gleiche Werte → trotzdem neues Ereignis)
-	jump          int // Zielseite der letzten Aktion „page“
-	jumpAt        time.Time
-	jumpN         int // zählt Seitensprünge
+	devs          map[string]*devState // je Kumiki ("" = Haupt-Kumiki): Rückmeldung und Seitensprung
 	msg           string
 	msgAt         time.Time
 	msgN          int
 	mic           bool
 	micSupported  bool
 	seq           int64
-	cfgSig        string              // Signatur der modellrelevanten Konfiguration
-	hist          map[int64]histModel // ausgelieferte Modelle: Zelle → Taste (für Tipps auf älterem Modell)
+	cfgSig        string               // Signatur der modellrelevanten Konfiguration
+	hist          map[string]histModel // ausgelieferte Modelle je Kumiki und seq: Zelle → Taste
 	lastStateSig  string
 	warned        map[string]bool // Log-Warnungen nur einmal je Anlass
 	twitchSig     string          // zuletzt ins Modell geschriebene dynamische Labels ({viewers}, {song} …)
@@ -474,7 +470,24 @@ func (e *Engine) call(ctx context.Context, d time.Duration, f func() error) erro
 }
 
 // current liefert das aktuelle Profil und den Seitenindex (unter e.mu aufrufen).
-func (e *Engine) current(cfg *config.Config) (*config.Profile, int) {
+func (e *Engine) current(cfg *config.Config) (*config.Profile, int) { return e.currentFor(cfg, "") }
+
+// currentFor liefert Profil und Seite für einen Kumiki: weitere Kumikis zeigen ihr fest
+// zugeordnetes Profil (leer = wie der Haupt-Kumiki) mit eigener Seitenposition.
+func (e *Engine) currentFor(cfg *config.Config, dev string) (*config.Profile, int) {
+	if dev != "" {
+		if k := cfg.Kumiki(dev); k != nil {
+			p := cfg.Profile(k.Profile)
+			if p == nil {
+				p, _ = e.currentFor(cfg, "")
+			}
+			idx := e.pageIdx[pageKey(dev, p.ID)]
+			if idx < 0 || idx >= len(p.Pages) {
+				idx = 0
+			}
+			return p, idx
+		}
+	}
 	p := cfg.Profile(e.autoProfile)
 	if p == nil {
 		p = cfg.Profile(e.manualProfile)
@@ -491,6 +504,43 @@ func (e *Engine) current(cfg *config.Config) (*config.Profile, int) {
 	}
 	return p, idx
 }
+
+// pageKey: Schlüssel der Seitenposition je Kumiki und Profil.
+func pageKey(dev, pid string) string {
+	if dev == "" {
+		return pid
+	}
+	return dev + "|" + pid
+}
+
+// devState ist der Zustand je Kumiki, der nur dort angezeigt werden soll.
+type devState struct {
+	fb     []int // [seite, zelle, 1|0] der letzten Taste
+	fbAt   time.Time
+	fbN    int // zählt Rückmeldungen (gleiche Werte → trotzdem neues Ereignis)
+	jump   int // Zielseite der letzten Aktion „page“
+	jumpAt time.Time
+	jumpN  int // zählt Seitensprünge
+}
+
+// ds liefert den Zustand eines Kumiki (unter e.mu).
+func (e *Engine) ds(dev string) *devState {
+	if e.devs == nil {
+		e.devs = map[string]*devState{}
+	}
+	d := e.devs[dev]
+	if d == nil {
+		d = &devState{}
+		e.devs[dev] = d
+	}
+	return d
+}
+
+type devCtxKey struct{}
+
+func devOf(ctx context.Context) string { s, _ := ctx.Value(devCtxKey{}).(string); return s }
+
+func histKey(dev string, seq int64) string { return dev + "#" + strconv.FormatInt(seq, 10) }
 
 func btnKey(pid, pgid, bid string) string { return pid + "/" + pgid + "/" + bid }
 
@@ -510,14 +560,17 @@ func (e *Engine) HandleRelay(p relay.Press) { e.HandlePress(p) }
 
 // HandlePress führt einen Tastendruck aus (Relais oder local_post). Rückgabe: Kanal mit dem
 // Ergebnis der Aktion, oder nil wenn nichts ausgeführt wurde (veraltetes Modell, leere Zelle).
-func (e *Engine) HandlePress(p relay.Press) <-chan error {
+func (e *Engine) HandlePress(p relay.Press) <-chan error { return e.HandlePressFrom("", p) }
+
+// HandlePressFrom führt einen Tastendruck eines bestimmten Kumiki aus ("" = Haupt-Kumiki).
+func (e *Engine) HandlePressFrom(dev string, p relay.Press) <-chan error {
 	if e.onRelayed != nil {
 		e.onRelayed()
 	}
 	cfg := e.store.Current()
 	e.mu.Lock()
 	if p.Seq != e.seq {
-		h, known := e.hist[p.Seq]
+		h, known := e.hist[histKey(dev, p.Seq)]
 		e.mu.Unlock()
 		e.notify(sender.KindReload)
 		// Das Widget zeigt noch ein älteres Modell (z. B. nach Speichern oder Profilwechsel).
@@ -529,7 +582,7 @@ func (e *Engine) HandlePress(p relay.Press) <-chan error {
 						for _, b := range prof.Pages[pi].Buttons {
 							if b.ID == bid {
 								e.log.Infof("Tastendruck auf älterem Modell (seq %d): Taste %q ausgeführt, Kumiki lädt neu", p.Seq, bid)
-								return e.trigger(prof.ID, prof.Pages[pi].ID, b, []int{p.Page, p.Cell})
+								return e.trigger(dev, prof.ID, prof.Pages[pi].ID, b, []int{p.Page, p.Cell})
 							}
 						}
 					}
@@ -539,13 +592,13 @@ func (e *Engine) HandlePress(p relay.Press) <-chan error {
 		e.log.Infof("Tastendruck auf veraltetem Modell (seq %d) ignoriert – Taste gibt es nicht mehr, Kumiki lädt neu", p.Seq)
 		return nil
 	}
-	prof, _ := e.current(cfg)
+	prof, _ := e.currentFor(cfg, dev)
 	if p.Page < 0 || p.Page >= len(prof.Pages) {
 		e.mu.Unlock()
 		e.notify(sender.KindReload)
 		return nil
 	}
-	e.pageIdx[prof.ID] = p.Page // Seite, die das Widget gerade zeigt
+	e.pageIdx[pageKey(dev, prof.ID)] = p.Page // Seite, die das Widget gerade zeigt
 	pg := &prof.Pages[p.Page]
 	var btn *config.Button
 	for i := range pg.Buttons {
@@ -558,7 +611,7 @@ func (e *Engine) HandlePress(p relay.Press) <-chan error {
 	if btn == nil {
 		return nil // leere Zelle
 	}
-	return e.trigger(prof.ID, pg.ID, *btn, []int{p.Page, p.Cell})
+	return e.trigger(dev, prof.ID, pg.ID, *btn, []int{p.Page, p.Cell})
 }
 
 // --- UI ----------------------------------------------------------------------
@@ -578,7 +631,7 @@ func (e *Engine) PressButton(pid, pgid, bid string) (ok bool, msg string, err er
 	for _, b := range pg.Buttons {
 		if b.ID == bid {
 			b.Confirm = false // in der UI ist der Klick bereits bewusst
-			done := e.trigger(pid, pgid, b, []int{i, Cell(pg, &b)})
+			done := e.trigger("", pid, pgid, b, []int{i, Cell(pg, &b)})
 			t := time.NewTimer(15 * time.Second)
 			defer t.Stop()
 			select {
@@ -612,8 +665,9 @@ func (e *Engine) SetPage(pid, pgid string) error {
 	same := cur.ID == pid
 	e.manualProfile, e.autoProfile = pid, ""
 	e.pageIdx[pid] = i
-	e.jump, e.jumpAt = i, e.now()
-	e.jumpN++
+	d := e.ds("")
+	d.jump, d.jumpAt = i, e.now()
+	d.jumpN++
 	e.mu.Unlock()
 	if same { // gleiches Profil: nur springen (Zustandsereignis + Modellfeld j/jn)
 		e.notify(sender.KindState)
@@ -649,7 +703,7 @@ func (e *Engine) Status() Status {
 // trigger startet die Aktionen einer Taste. fb = [seite, zelle] für die Rückmeldung.
 // Der Kanal liefert genau einen Wert (nil = Erfolg bzw. nichts ausgeführt) und wird nie
 // blockierend beschrieben.
-func (e *Engine) trigger(pid, pgid string, b config.Button, fb []int) <-chan error {
+func (e *Engine) trigger(dev, pid, pgid string, b config.Button, fb []int) <-chan error {
 	done := make(chan error, 1)
 	key := btnKey(pid, pgid, b.ID)
 	now := e.now()
@@ -679,7 +733,7 @@ func (e *Engine) trigger(pid, pgid string, b config.Button, fb []int) <-chan err
 	e.mu.Unlock()
 
 	go func() {
-		ctx, cancel := context.WithTimeout(e.ctx, TotalRunBudget)
+		ctx, cancel := context.WithTimeout(context.WithValue(e.ctx, devCtxKey{}, dev), TotalRunBudget)
 		defer cancel()
 		err := e.runActions(ctx, pid, actions)
 		e.mu.Lock()
@@ -688,8 +742,9 @@ func (e *Engine) trigger(pid, pgid string, b config.Button, fb []int) <-chan err
 			ok = 0
 			e.setMsg(shortMsg(err))
 		}
-		e.fb, e.fbAt = []int{fb[0], fb[1], ok}, e.now()
-		e.fbN++
+		d := e.ds(dev)
+		d.fb, d.fbAt = []int{fb[0], fb[1], ok}, e.now()
+		d.fbN++
 		e.mu.Unlock()
 		done <- err
 		e.Changed()
@@ -814,7 +869,7 @@ func (e *Engine) runAction(ctx context.Context, pid string, a config.Action) err
 	case "http":
 		return e.doHTTP(ctx, a)
 	case "page":
-		return e.gotoPage(pid, a.To)
+		return e.gotoPage(devOf(ctx), pid, a.To)
 	case "profile":
 		return e.setProfile(a.To)
 	default:
@@ -853,7 +908,7 @@ func (e *Engine) doHTTP(ctx context.Context, a config.Action) error {
 	return nil
 }
 
-func (e *Engine) gotoPage(pid, to string) error {
+func (e *Engine) gotoPage(dev, pid, to string) error {
 	cfg := e.store.Current()
 	p := cfg.Profile(pid)
 	if p == nil {
@@ -861,7 +916,7 @@ func (e *Engine) gotoPage(pid, to string) error {
 	}
 	n := len(p.Pages)
 	e.mu.Lock()
-	cur := e.pageIdx[pid]
+	cur := e.pageIdx[pageKey(dev, pid)]
 	if cur < 0 || cur >= n {
 		cur = 0
 	}
@@ -880,11 +935,12 @@ func (e *Engine) gotoPage(pid, to string) error {
 		}
 		cur = i
 	}
-	e.pageIdx[pid] = cur
+	e.pageIdx[pageKey(dev, pid)] = cur
 	// Seitenwechsel per Taste: kein neues Modell nötig – das Zustandsereignis bzw. die
 	// Antwort auf den Tastendruck trägt die Zielseite (j) mit Zähler (jn).
-	e.jump, e.jumpAt = cur, e.now()
-	e.jumpN++
+	d := e.ds(dev)
+	d.jump, d.jumpAt = cur, e.now()
+	d.jumpN++
 	e.mu.Unlock()
 	e.notify(sender.KindState)
 	return nil

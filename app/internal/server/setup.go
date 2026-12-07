@@ -58,11 +58,19 @@ func (u *UI) setupStart(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		IP       string `json:"ip"`
 		Password string `json:"password"`
-		Name     string `json:"name"` // Name des Senders am Kumiki (Standard: Rechnername)
+		Name     string `json:"name"`   // Name des Senders am Kumiki (Standard: Rechnername)
+		Kumiki   string `json:"kumiki"` // ID eines weiteren Kumiki ("" = Haupt-Kumiki)
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in)
 	in.IP = strings.TrimSpace(in.IP)
-	if in.IP == "" {
+	if in.Kumiki != "" {
+		k := u.Store.Current().Kumiki(in.Kumiki)
+		if k == nil {
+			writeErr(w, http.StatusBadRequest, "Diesen Kumiki gibt es nicht.")
+			return
+		}
+		in.IP = k.IP
+	} else if in.IP == "" {
 		in.IP = kumikiIP(u.Store.Current()) // z. B. aus „Widget-Update“
 	}
 	if _, err := widgetup.NewClient(in.IP); err != nil {
@@ -85,19 +93,29 @@ func (u *UI) setupStart(w http.ResponseWriter, r *http.Request) {
 
 	// IP und (falls neu eingegeben) Passwort merken
 	_, _ = u.Store.Update(func(c *config.Config) error {
+		pw := in.Password != "" && in.Password != config.Mask
+		if k := c.Kumiki(in.Kumiki); k != nil {
+			if pw {
+				k.Pass = in.Password
+			}
+			return nil
+		}
 		c.Device.Kumiki = in.IP
-		if in.Password != "" && in.Password != config.Mask {
+		if pw {
 			c.Device.KumikiPass = in.Password
 		}
 		return nil
 	})
-	go u.runSetup(in.IP, senderName(in.Name))
+	go u.runSetup(in.IP, senderName(in.Name), in.Kumiki)
 	writeJSON(w, 202, setup.snapshot())
 }
 
-func (u *UI) runSetup(ip, name string) {
+func (u *UI) runSetup(ip, name, dev string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
+	if _, err := u.Store.Backup("vor-einrichtung"); err != nil {
+		u.Log.Errorf("Sicherung vor Einrichtung: %v", err)
+	}
 	ok := false
 	defer func() {
 		setup.mu.Lock()
@@ -121,7 +139,7 @@ func (u *UI) runSetup(ip, name string) {
 	if errors.Is(err, widgetup.ErrLocked) {
 		setup.set(0, "ok", ip)
 		msg := "Die Geräteseite ist gesperrt – bitte das Passwort des Kumiki eingeben"
-		if cfg.Device.KumikiPass != "" {
+		if c.Password != "" {
 			msg = "Passwort falsch oder Entsperren abgelehnt"
 		}
 		fail(1, errors.New(msg))
@@ -181,7 +199,14 @@ func (u *UI) runSetup(ip, name string) {
 		fail(3, err)
 		return
 	}
-	if _, err := u.Store.Update(func(c *config.Config) error { c.Sender = cred; return nil }); err != nil {
+	if _, err := u.Store.Update(func(c *config.Config) error {
+		if k := c.Kumiki(dev); k != nil {
+			k.Sender = cred
+		} else {
+			c.Sender = cred
+		}
+		return nil
+	}); err != nil {
 		fail(3, err)
 		return
 	}
@@ -217,12 +242,16 @@ func (u *UI) runSetup(ip, name string) {
 
 	// 6. testen
 	setup.set(5, "run", "")
-	if u.Sender != nil {
+	pub := u.Sender
+	if dev != "" && u.Senders != nil {
+		pub = u.Senders.Get(dev)
+	}
+	if pub != nil {
 		// Nach dem Speichern startet das Widget neu – kurz warten und bis zu dreimal versuchen.
 		var terr error
 		for try := 0; try < 3; try++ {
 			time.Sleep(time.Duration(1500+try*1500) * time.Millisecond)
-			if _, terr = u.Sender.Test(ctx); terr == nil {
+			if _, terr = pub.Test(ctx); terr == nil {
 				break
 			}
 		}

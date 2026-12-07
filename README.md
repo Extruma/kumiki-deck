@@ -76,6 +76,12 @@ Label; Systemwerte aktualisieren sich am Kumiki etwa alle 10 Sekunden.
   automatisch (auch bei passwortgeschützter Geräteseite)
 - **Updates in der Übersicht:** zeigt neue App-Versionen (GitHub-Releases) und ein veraltetes Widget;
   App-Update mit einem Klick inklusive Prüfsummen-Kontrolle, Widget-Update mit einem Klick
+- **Mehrere Kumikis an einem PC** (bis zu 9), z. B. einer fürs Streaming und einer fürs Büro – jeder
+  mit eigenem Profil oder demselben wie der Haupt-Kumiki, unabhängig blätternd
+- **Automatische Sicherung** der Konfiguration vor jedem Update, Import und jeder Einrichtung;
+  Sicherungen mit einem Klick zurückholen
+- **Fehlerbericht per Klick:** Version, Status und Protokoll als Datei (ohne Passwörter und Tokens)
+  zum Mailen an kumiki-deck@extruma.de
 - Live-Vorschau des Kumiki in der App (Gerät, Vollansicht, Zustand aus/an/live)
 - Rückgängig/Wiederholen, Kopieren/Einfügen von Tasten, Export/Import der Konfiguration
 - Optionaler **Passwortschutz** der Einstellungsseite, Tray-Symbol, Autostart, Protokoll
@@ -112,6 +118,8 @@ Kurzfassung (ausführlich: [docs/INSTALLATION.md](docs/INSTALLATION.md)):
 
 1. Kumiki auf Firmware **0.24.1 oder neuer** bringen.
 2. Die neueste `kumikideck-<version>.exe` unter [Releases](../../releases) herunterladen (Windows 10/11, 64 Bit) und starten. Das Tray-Symbol erscheint, die Einstellungen öffnen sich im Browser.
+   Sobald das Paket bei winget aufgenommen ist, geht es auch mit `winget install Extruma.KumikiDeck`
+   (Updates: `winget upgrade Extruma.KumikiDeck`, siehe [docs/WINGET.md](docs/WINGET.md)).
 3. **Einstellungen → Kumiki koppeln → Automatisch**: IP-Adresse des Kumiki eintragen (und das
    Passwort der Geräteseite, falls gesetzt) → **Einrichten**.
 4. Tasten gestalten, **Speichern** – der Kumiki zeigt die neuen Seiten nach wenigen Sekunden.

@@ -3,6 +3,18 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.6.6 – 2026-12-07
+
+- **Mehrere Kumikis an einem PC:** unter *Kumiki koppeln* weitere Kumikis hinzufügen (z. B. Streaming
+  und Büro), je mit eigenem Profil, eigenem Sender und eigenem Status; Einrichtung per Klick.
+- **Automatische Sicherung** der Konfiguration vor jedem Update, Import, jeder Einrichtung und
+  Wiederherstellung (die letzten 10); Liste mit „Zurückholen“ und „Jetzt sichern“.
+- **Fehlerbericht per Klick:** Textdatei mit Version, Status, Protokoll und Konfiguration ohne
+  Geheimnisse, zum Mailen an kumiki-deck@extruma.de.
+- **winget:** jedes Release enthält die Manifeste; neue Versionen können automatisch bei winget
+  eingereicht werden (siehe docs/WINGET.md). Bei winget-Installationen zeigt die App einen Hinweis.
+- Das Logo oben in den Einstellungen ist jetzt das App-Symbol.
+
 ## 0.6.5 – 2026-12-07
 
 - Das Eingabefeld „2. Zeile“ entfällt – Zeilen schreibt man direkt ins Label mit `{br}`. Bestehende

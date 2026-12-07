@@ -37,6 +37,14 @@ type Device struct {
 	lastSeen time.Time
 	lastIP   string
 	lastFail time.Time
+	seen     map[string]time.Time // weitere Kumikis: ID → letzter Kontakt
+}
+
+// SeenAt liefert den letzten Kontakt eines weiteren Kumiki (Null, wenn nie).
+func (d *Device) SeenAt(id string) time.Time {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.seen[id]
 }
 
 // DeviceStatus für /api/status.
@@ -112,19 +120,28 @@ func (d *Device) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, http.StatusUnauthorized, `{"err":"token"}`)
 		return
 	}
+	ip := clientIP(r)
+	dev := d.Store.Current().KumikiByIP(ip) // weiterer Kumiki? (sonst Haupt-Kumiki)
 	d.mu.Lock()
-	d.lastSeen, d.lastIP = time.Now(), clientIP(r)
+	if dev == "" {
+		d.lastSeen, d.lastIP = time.Now(), ip
+	} else {
+		if d.seen == nil {
+			d.seen = map[string]time.Time{}
+		}
+		d.seen[dev] = time.Now()
+	}
 	d.mu.Unlock()
 
 	if isPress {
-		d.press(w, r)
+		d.press(w, r, dev)
 		return
 	}
 	if path != "/api/deck/model" {
 		jsonErr(w, http.StatusNotFound, `{"err":"path"}`)
 		return
 	}
-	writeModel(w, d.Engine.Model())
+	writeModel(w, d.Engine.ModelFor(dev))
 }
 
 func clientIP(r *http.Request) string {
@@ -159,7 +176,7 @@ var PressWait = 1500 * time.Millisecond
 
 // press nimmt einen Tastendruck per kumiki.local_post an und antwortet mit dem
 // aktuellen Zustand im Format der Sender-Ereignisse ({"k":"st",...} oder {"k":"rl",...}).
-func (d *Device) press(w http.ResponseWriter, r *http.Request) {
+func (d *Device) press(w http.ResponseWriter, r *http.Request, dev string) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 1024))
 	if err != nil || len(body) > 256 {
 		jsonErr(w, http.StatusRequestEntityTooLarge, `{"err":"body"}`)
@@ -176,7 +193,7 @@ func (d *Device) press(w http.ResponseWriter, r *http.Request) {
 			d.Log.Infof("Tastendrücke kommen direkt (local_post) – altes Relais (ntfy.sh) ausgeschaltet")
 		}
 	}
-	done := d.Engine.HandlePress(p)
+	done := d.Engine.HandlePressFrom(dev, p)
 	if done != nil {
 		t := time.NewTimer(PressWait)
 		select {
@@ -190,9 +207,9 @@ func (d *Device) press(w http.ResponseWriter, r *http.Request) {
 	if p.Seq != d.Engine.Seq() {
 		kind = sender.KindReload
 	}
-	out := d.Engine.SenderValue(kind)
+	out := d.Engine.SenderValueFor(dev, kind)
 	if len(out) > 512 {
-		out = d.Engine.SenderValue(sender.KindReload)
+		out = d.Engine.SenderValueFor(dev, sender.KindReload)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

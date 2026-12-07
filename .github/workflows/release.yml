@@ -29,6 +29,21 @@ jobs:
         working-directory: app
         run: go test ./...
       - name: Fehlende Releases bauen und veröffentlichen
+        id: rel
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/release.sh
+      # Neue Version automatisch bei winget einreichen (PR an microsoft/winget-pkgs).
+      # Läuft nur, wenn das Secret WINGET_TOKEN (klassischer GitHub-Token mit public_repo)
+      # gesetzt ist und die erste Version von Extruma.KumikiDeck dort schon aufgenommen wurde.
+      - name: winget aktualisieren
+        if: steps.rel.outputs.created != '' && env.WINGET_TOKEN != ''
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: Extruma.KumikiDeck
+          version: ${{ steps.rel.outputs.created }}
+          release-tag: v${{ steps.rel.outputs.created }}
+          installers-regex: '^kumikideck-.*\.exe$'
+          token: ${{ secrets.WINGET_TOKEN }}

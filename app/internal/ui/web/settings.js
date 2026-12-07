@@ -4,7 +4,7 @@
   'use strict';
   const KD = window.KD, h = KD.h, S = KD.S;
 
-  const SECTIONS = [['pair', 'Kumiki koppeln', 'link'], ['widget', 'Updates', 'refresh'], ['general', 'Allgemein & Theme', 'gear'], ['obs', 'OBS Studio', 'live'], ['ha', 'Home Assistant', 'home'], ['twitch', 'Twitch', 'live'], ['youtube', 'YouTube', 'play'], ['data', 'Export & Import', 'download'], ['log', 'Protokoll', 'text']];
+  const SECTIONS = [['pair', 'Kumiki koppeln', 'link'], ['widget', 'Updates', 'refresh'], ['general', 'Allgemein & Theme', 'gear'], ['obs', 'OBS Studio', 'live'], ['ha', 'Home Assistant', 'home'], ['twitch', 'Twitch', 'live'], ['youtube', 'YouTube', 'play'], ['data', 'Export, Import & Sicherung', 'download'], ['log', 'Protokoll & Fehlerbericht', 'text']];
 
   let GEN = 0;
   KD.openSettings = function (start) {
@@ -50,7 +50,7 @@
     const live = (fn) => { const el = h('div', { class: 'live' }); const u = () => { KD.clear(el); const r = fn(); if (r) el.appendChild(r); }; u(); P.live.push(u); return el; };
     const badge = (kind, text) => h('span', { class: 'lv ' + kind }, h('i', { class: 'dot', 'aria-hidden': 'true' }), text);
     /* Relais/Sender ändern sich über eigene Endpunkte: die lokale Konfig-Kopie nachziehen, damit „Speichern“ sie nicht zurücksetzt. */
-    const syncCfg = async () => { try { const c = await KD.api('GET', '/api/config'); ['relay', 'sender'].forEach((k) => { if (c[k] === undefined) return; S.cfg[k] = KD.clone(c[k]); if (S.saved) S.saved[k] = KD.clone(c[k]); }); if (S.saved) S.savedJson = JSON.stringify(S.saved); KD.refresh(); } catch (e) { /* egal */ } };
+    const syncCfg = async () => { try { const c = await KD.api('GET', '/api/config'); ['relay', 'sender', 'kumikis'].forEach((k) => { if (c[k] === undefined) return; S.cfg[k] = KD.clone(c[k]); if (S.saved) S.saved[k] = KD.clone(c[k]); }); if (S.saved) S.savedJson = JSON.stringify(S.saved); KD.refresh(); } catch (e) { /* egal */ } };
     const refreshDev = async () => { try { P.dev = await KD.api('GET', '/api/device'); await syncCfg(); } catch (e) { KD.toast(e.message, 'err'); } };
     const redraw = () => draw();
 
@@ -185,6 +185,47 @@
         h('div', { class: 'row' }, go), head, list,
         h('p', { class: 'muted small' }, 'Das Passwort bleibt nur in deiner lokalen Konfiguration und erscheint nie im Protokoll. Hinweis: Die Geräteseite des Kumiki arbeitet mit HTTP – Passwort, Token und Senderschlüssel gehen beim Einrichten unverschlüsselt durchs WLAN. Richte den Kumiki deshalb nur im eigenen, vertrauenswürdigen WLAN ein. Die Tastendrücke und Tastenseiten selbst laufen verschlüsselt (HTTPS).'));
     }
+    /* Weitere Kumikis an diesem PC (z. B. Streaming + Büro), je mit eigenem Profil */
+    function moreView() {
+      const list = (S.cfg.kumikis || []);
+      const profOpts = (sel) => [h('option', { value: '' }, 'wie Haupt-Kumiki'), ...(S.cfg.profiles || []).map((p) => h('option', { value: p.id, selected: p.id === sel ? '' : null }, p.name))];
+      const out = h('div', { role: 'status' });
+      const save = async (k, btn) => {
+        btn.disabled = true;
+        try { const c = await KD.api('POST', '/api/kumikis', k); S.cfg.kumikis = KD.clone(c.kumikis || []); if (S.saved) { S.saved.kumikis = KD.clone(S.cfg.kumikis); S.savedJson = JSON.stringify(S.saved); } KD.toast('Gespeichert', 'ok'); redraw(); }
+        catch (e) { KD.toast(e.message, 'err'); btn.disabled = false; }
+      };
+      const runSetup = async (k) => {
+        KD.clear(out); const steps = h('ol', { class: 'steps setup' }); out.appendChild(h('p', { class: 'muted small' }, 'Richte „' + k.name + '“ ein …')); out.appendChild(steps);
+        const ICON = { wait: '○', run: '…', ok: '✓', skip: '–', fail: '✗' };
+        const paint = (j) => { KD.clear(steps); (j.steps || []).forEach((s) => steps.appendChild(h('li', { class: 'st-' + s.state }, h('strong', null, ICON[s.state] + ' ' + s.name), s.msg ? h('span', { class: 'muted small' }, ' – ' + s.msg) : null))); if (j.done) steps.appendChild(h('li', null, h('div', { class: 'note ' + (j.ok ? 'ok' : 'bad') }, KD.ico(j.ok ? 'check' : 'warn', 16), h('span', null, j.ok ? '„' + k.name + '“ ist eingerichtet.' : 'Nicht alles hat geklappt – siehe den markierten Schritt.')))); };
+        try { paint(await KD.api('POST', '/api/setup', { kumiki: k.id, name: localStorage.getItem('kd.senderName') || P.dev.hostname || 'PC' })); } catch (e) { KD.toast(e.message, 'err'); return; }
+        clearInterval(setupTimer);
+        setupTimer = setInterval(async () => { if (!alive()) { clearInterval(setupTimer); return; } try { const j = await KD.api('GET', '/api/setup'); paint(j); if (!j.running) { clearInterval(setupTimer); setupTimer = null; syncCfg(); } } catch (e) { /* weiter */ } }, 700);
+      };
+      const row = (k) => {
+        const nm = h('input', { type: 'text', value: k.name || '', maxlength: 30, 'aria-label': 'Name' });
+        const ip = h('input', { type: 'text', value: k.ip || '', placeholder: 'z. B. 192.168.178.43', spellcheck: 'false', 'aria-label': 'IP-Adresse' });
+        const pr = h('select', { 'aria-label': 'Profil' }, ...profOpts(k.profile || ''));
+        const pw = h('input', { type: 'password', value: '', autocomplete: 'off', placeholder: k.pass ? 'gespeichert' : 'Passwort (optional)', 'aria-label': 'Passwort der Geräteseite' });
+        const data = () => ({ id: k.id, name: nm.value.trim(), ip: ip.value.trim(), profile: pr.value, pass: pw.value || (k.pass ? KD.MASK : '') });
+        const sv = h('button', { class: 'btn small primary', type: 'button', onclick: () => save(data(), sv) }, KD.ico('check', 14), k.id ? 'Speichern' : 'Hinzufügen');
+        const st = (P.status && P.status.kumikis || []).find((x) => x.id === k.id);
+        return h('div', { class: 'kcard' },
+          h('div', { class: 'row' }, nm, ip, pr, pw),
+          h('div', { class: 'row' }, sv,
+            k.id ? h('button', { class: 'btn small', type: 'button', onclick: () => runSetup(k) }, KD.ico('refresh', 14), 'Einrichten') : null,
+            k.id ? h('button', { class: 'btn small danger', type: 'button', onclick: async () => {
+              if (!(await KD.confirm('„' + k.name + '“ entfernen?', 'Die App bedient diesen Kumiki dann nicht mehr. Das Widget am Gerät bleibt installiert.', 'Entfernen', true))) return;
+              try { const c = await KD.api('POST', '/api/kumikis/remove', { id: k.id }); S.cfg.kumikis = KD.clone(c.kumikis || []); if (S.saved) { S.saved.kumikis = KD.clone(S.cfg.kumikis); S.savedJson = JSON.stringify(S.saved); } redraw(); } catch (e) { KD.toast(e.message, 'err'); } } }, KD.ico('trash', 14), 'Entfernen') : null,
+            k.id ? live(() => { const s2 = (P.status && P.status.kumikis || []).find((x) => x.id === k.id) || st; const ago = s2 && KD.ago(s2.lastSeen);
+              return s2 && s2.connected ? badge('ok', 'verbunden' + (ago ? ' – zuletzt ' + ago : '')) : badge(s2 && s2.sender ? 'off' : 'bad', s2 && s2.sender ? 'noch kein Abruf' + (ago ? ' – zuletzt ' + ago : '') : 'noch nicht eingerichtet'); }) : null));
+      };
+      return h('section', { class: 'wstep', 'aria-label': 'Weitere Kumikis' },
+        h('h4', { class: 'stitle' }, 'Weitere Kumikis an diesem PC'),
+        h('p', { class: 'dlg-text' }, 'Du kannst bis zu 8 weitere Kumikis mit diesem PC verbinden – z. B. einen fürs Streaming und einen fürs Büro. Jeder zeigt ein eigenes Profil (oder dasselbe wie der Haupt-Kumiki) und blättert unabhängig. Nach dem Hinzufügen auf „Einrichten“ klicken: Die App installiert das Widget, koppelt den Sender und trägt die Freigaben ein.'),
+        ...list.map(row), list.length < 8 ? row({ id: '', name: '', ip: '', profile: '' }) : null, out);
+    }
     function modeSwitch() {
       return h('div', { class: 'row', style: 'justify-content:space-between;align-items:center' },
         h('strong', null, 'Einrichtung'),
@@ -194,7 +235,7 @@
     function draw() {
       const keepScroll = box.scrollTop; P.live = []; KD.clear(box);
       box.appendChild(modeSwitch());
-      if (pairMode === 'auto') { box.appendChild(autoView()); box.scrollTop = keepScroll; return; }
+      if (pairMode === 'auto') { box.appendChild(autoView()); box.appendChild(moreView()); box.scrollTop = keepScroll; return; }
       box.appendChild(stepper());
       box.appendChild(h('section', { class: 'wstep', 'aria-label': 'Schritt ' + (pairStep + 1) + ': ' + STEPS[pairStep][1] },
         h('h4', { class: 'wtitle' }, h('span', { class: 'wn' }, String(pairStep + 1)), STEPS[pairStep][1]), STEP_FN[pairStep]()));
@@ -235,6 +276,7 @@
     paintUp(S.status && S.status.update);
     box.appendChild(h('div', { class: 'row' }, instB, h('button', { class: 'btn', type: 'button', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { const u = await KD.api('POST', '/api/update/check', {}); if (S.status) S.status.update = u; paintUp(u); KD.renderStatus && KD.renderStatus(); } catch (err) { paintUp({ checked: 1, error: err.message }); } b.disabled = false; } }, KD.ico('refresh', 14), 'Jetzt prüfen')));
     box.appendChild(upOut);
+    if (S.status && S.status.winget) box.appendChild(h('div', { class: 'note', role: 'note' }, KD.ico('info', 16), h('span', null, 'Über winget installiert. Du kannst hier oder mit ', h('code', null, 'winget upgrade Extruma.KumikiDeck'), ' aktualisieren – beides funktioniert, deine Einstellungen bleiben erhalten.')));
     box.appendChild(KD.switchEl(!g.noUpdates, (v) => KD.mutate(() => { g.noUpdates = !v; }, { soft: true }), 'Täglich nach neuen Versionen suchen'));
     sect('Widget auf dem Kumiki', 'Die App bringt das passende Widget mit. „Aktualisieren“ installiert es auf dem Kumiki und trägt danach Relais, Ton und die Freigabe für den PC automatisch wieder ein. Deine Tasten liegen ohnehin in der App und bleiben erhalten.').forEach((n) => n && box.appendChild(n));
     const info = h('div', { class: 'livecol', role: 'status' }, badge('off', 'Prüfe Kumiki …'));
@@ -370,6 +412,24 @@
       try { const res = await KD.api('POST', '/api/import', data); KD.reload(res); KD.toast('Konfiguration importiert', 'ok'); } catch (e) { KD.toast('Import fehlgeschlagen: ' + e.message, 'err'); }
     } });
     box.appendChild(h('button', { class: 'btn', type: 'button', onclick: () => f.click() }, KD.ico('upload', 15), 'Datei importieren …')); box.appendChild(f);
+    sect('Sicherungen', 'Die App sichert die Konfiguration automatisch vor jedem App-Update, vor jedem Import, vor der Einrichtung und vor einer Wiederherstellung (die letzten 10 bleiben erhalten). Zugangsdaten bleiben beim Wiederherstellen die aktuellen.').forEach((n) => n && box.appendChild(n));
+    const bl = h('div', { class: 'backups' }, h('p', { class: 'muted small' }, 'Lade …'));
+    const reason = (n) => { const m = n.match(/^config-(\d{8})-(\d{6})-(.+)\.json$/); if (!m) return [n, '']; const d = m[1], t = m[2]; return [d.slice(6, 8) + '.' + d.slice(4, 6) + '.' + d.slice(0, 4) + ' ' + t.slice(0, 2) + ':' + t.slice(2, 4), m[3].replace(/^vor-update-/, 'vor Update von ').replace(/^vor-/, 'vor ').replace(/-/g, ' ')]; };
+    const paintB = (list) => {
+      KD.clear(bl);
+      if (!list.length) { bl.appendChild(h('p', { class: 'muted small' }, 'Noch keine Sicherung vorhanden.')); return; }
+      list.forEach((x) => { const [when, why] = reason(x.name);
+        bl.appendChild(h('div', { class: 'row', style: 'justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)' },
+          h('span', null, h('strong', null, when), h('span', { class: 'muted small' }, '  ' + why)),
+          h('button', { class: 'btn small', type: 'button', onclick: async () => {
+            const ok = await KD.confirm('Sicherung wiederherstellen?', 'Die aktuelle Konfiguration wird durch die Sicherung vom ' + when + ' ersetzt (sie wird vorher selbst gesichert).' + (KD.isDirty() ? ' Ungespeicherte Änderungen gehen verloren.' : ''), 'Wiederherstellen', true);
+            if (!ok) return;
+            try { const res = await KD.api('POST', '/api/backups/restore', { name: x.name }); KD.reload(res); KD.toast('Sicherung wiederhergestellt', 'ok'); } catch (e) { KD.toast('Wiederherstellen fehlgeschlagen: ' + e.message, 'err'); }
+          } }, KD.ico('refresh', 14), 'Wiederherstellen'))); });
+    };
+    box.appendChild(bl);
+    box.appendChild(h('button', { class: 'btn', type: 'button', onclick: async () => { try { const r = await KD.api('POST', '/api/backups', {}); paintB(r.backups || []); KD.toast('Konfiguration gesichert', 'ok'); } catch (e) { KD.toast('Sicherung fehlgeschlagen: ' + e.message, 'err'); } } }, KD.ico('download', 15), 'Jetzt sichern'));
+    KD.api('GET', '/api/backups').then((r) => paintB(r.backups || [])).catch(() => paintB([]));
   }
   KD.reload = function (cfg) {
     S.cfg = cfg; S.saved = KD.clone(cfg); S.savedJson = JSON.stringify(cfg); S.undo = []; S.redo = []; S.err = null; S.sel = null; S.pi = Math.max(0, cfg.profiles.findIndex((p) => p.id === cfg.activeProfile)); S.gi = 0; KD.renderAll();
@@ -385,6 +445,11 @@
       h('button', { class: 'btn small', type: 'button', onclick: async () => { const ok = await KD.copyText(lines.join('\n')); KD.toast(ok ? 'Protokoll kopiert' : 'Kopieren nicht möglich', ok ? 'ok' : 'err'); } }, KD.ico('copy', 14), 'Kopieren'),
       h('span', { class: 'muted small' }, 'Aktualisiert sich alle 3 Sekunden. Tokens und Passwörter werden nie protokolliert.')));
     box.appendChild(pre);
+    sect('Fehlerbericht', 'Etwas funktioniert nicht? Lade den Fehlerbericht herunter – er enthält Version, Status, Protokoll und die Konfiguration ohne Passwörter, Tokens und Schlüssel – und schick ihn als Anhang an kumiki-deck@extruma.de.').forEach((n) => n && box.appendChild(n));
+    const mail = 'mailto:kumiki-deck@extruma.de?subject=' + encodeURIComponent('Kumiki Deck ' + ((S.status && S.status.version) || '') + ' – Fehlerbericht') + '&body=' + encodeURIComponent('Hallo,\n\nwas ist passiert und was hast du davor gemacht?\n\n\n(Bitte die heruntergeladene Datei „kumikideck-fehlerbericht-….txt“ anhängen.)\n');
+    box.appendChild(h('div', { class: 'row' },
+      h('button', { class: 'btn primary', type: 'button', onclick: async () => { try { await KD.download('/api/report', 'kumikideck-fehlerbericht.txt'); KD.toast('Fehlerbericht gespeichert – jetzt an die E-Mail anhängen', 'ok'); } catch (e) { KD.toast('Fehlerbericht fehlgeschlagen: ' + e.message, 'err'); } } }, KD.ico('download', 15), 'Fehlerbericht herunterladen'),
+      h('a', { class: 'btn', href: mail }, KD.ico('link', 15), 'E-Mail an kumiki-deck@extruma.de')));
     await load(); pre.scrollTop = pre.scrollHeight;
     setT(setInterval(() => { if (!document.body.contains(pre)) return; load(); }, 3000));
   }

@@ -28,6 +28,7 @@ type Config struct {
 	Integrations  Integrations `json:"integrations"`
 	Relay         Relay        `json:"relay"`
 	Sender        Sender       `json:"sender"`
+	Kumikis       []Kumiki     `json:"kumikis,omitempty"` // weitere Kumikis (der erste steht in device/sender)
 	ActiveProfile string       `json:"activeProfile"`
 	Profiles      []Profile    `json:"profiles"`
 }
@@ -112,6 +113,37 @@ type Relay struct {
 
 // Sender ist die importierte Senderdatei des Kumiki (PROTOCOL.md §4); Secret ist geheim.
 type Sender = sender.Credential
+
+// Kumiki ist ein weiterer Kumiki an diesem PC. Er wird an seiner IP-Adresse erkannt und
+// zeigt ein fest zugeordnetes Profil (leer = dasselbe wie der Haupt-Kumiki).
+type Kumiki struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	IP      string `json:"ip"`
+	Profile string `json:"profile,omitempty"`
+	Pass    string `json:"pass,omitempty"` // Passwort der Geräteseite (geheim)
+	Sender  Sender `json:"sender"`         // eigener lokaler Sender (Secret ist geheim)
+}
+
+// Kumiki sucht einen weiteren Kumiki per ID.
+func (c *Config) Kumiki(id string) *Kumiki {
+	for i := range c.Kumikis {
+		if c.Kumikis[i].ID == id {
+			return &c.Kumikis[i]
+		}
+	}
+	return nil
+}
+
+// KumikiByIP liefert die ID des weiteren Kumiki mit dieser IP ("" = Haupt-Kumiki).
+func (c *Config) KumikiByIP(ip string) string {
+	for _, k := range c.Kumikis {
+		if k.IP != "" && k.IP == ip {
+			return k.ID
+		}
+	}
+	return ""
+}
 
 // Profile ist ein Satz Seiten, optional automatisch per Vordergrundprozess aktiv.
 type Profile struct {
@@ -342,6 +374,10 @@ func (c *Config) Masked() *Config {
 	mask(&m.Integrations.YouTube.APIKey)
 	mask(&m.Relay.Token)
 	mask(&m.Sender.Secret)
+	for i := range m.Kumikis {
+		mask(&m.Kumikis[i].Sender.Secret)
+		mask(&m.Kumikis[i].Pass)
+	}
 	return m
 }
 
@@ -361,6 +397,9 @@ func (c *Config) WithoutSecrets() *Config {
 	m.Relay.Token = ""
 	m.Relay.Topic = "" // das Topic ist das Passwort des Relais
 	m.Sender = Sender{}
+	for i := range m.Kumikis {
+		m.Kumikis[i].Sender, m.Kumikis[i].Pass = Sender{}, ""
+	}
 	return m
 }
 
@@ -379,6 +418,12 @@ func (c *Config) Unmask(old *Config) {
 	keep(&c.Integrations.YouTube.APIKey, old.Integrations.YouTube.APIKey)
 	keep(&c.Relay.Token, old.Relay.Token)
 	keep(&c.Sender.Secret, old.Sender.Secret)
+	for i := range c.Kumikis {
+		if o := old.Kumiki(c.Kumikis[i].ID); o != nil {
+			keep(&c.Kumikis[i].Sender.Secret, o.Sender.Secret)
+			keep(&c.Kumikis[i].Pass, o.Pass)
+		}
+	}
 }
 
 // KeepSecrets übernimmt alle Geheimnisse aus old (Import: „Geheimnisse bleiben erhalten“).
@@ -398,6 +443,7 @@ func (c *Config) KeepSecrets(old *Config) {
 		c.Relay.Server = old.Relay.Server
 	}
 	c.Sender = old.Sender
+	c.Kumikis = append([]Kumiki(nil), old.Kumikis...) // Geräte und ihre Sender gehören zu diesem PC
 }
 
 // Migrate bringt eine Konfiguration von Version 0.1 auf 0.2: Relais mit neuem Topic

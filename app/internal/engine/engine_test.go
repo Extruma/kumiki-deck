@@ -145,13 +145,13 @@ func stateOf(t *testing.T, e *Engine) stateEv {
 func press(t *testing.T, e *Engine, page, cell int) stateEv {
 	t.Helper()
 	e.mu.Lock()
-	before := e.fbN
+	before := e.ds("").fbN
 	e.mu.Unlock()
 	e.HandleRelay(relay.Press{Seq: e.Seq(), Page: page, Cell: cell, ID: 1})
 	deadline := time.Now().Add(500 * time.Millisecond)
 	for {
 		e.mu.Lock()
-		n := e.fbN
+		n := e.ds("").fbN
 		e.mu.Unlock()
 		if n != before {
 			break
@@ -712,5 +712,45 @@ func TestBrTag(t *testing.T) {
 	}
 	if b := m.Pages[0].B[1]; b.L != "Licht\nBüro\nan\n3" {
 		t.Fatalf("%+v", b)
+	}
+}
+
+// Weiterer Kumiki mit festem Profil: eigenes Modell, eigene Tastendrücke.
+func TestMultiKumiki(t *testing.T) {
+	e, _, o, _ := setup(t, func(c *config.Config) {
+		p := c.Profiles[0]
+		p.ID, p.Name = "buero", "Büro"
+		p.Pages = append([]config.Page{}, p.Pages[1:]...)
+		c.Profiles = append(c.Profiles, p)
+		c.Kumikis = []config.Kumiki{{ID: "k2", Name: "Büro", IP: "192.168.1.50", Profile: "buero"}}
+	})
+	o.st.Connected = true
+	main, extra := decode(t, e.Model()), decode(t, e.ModelFor("k2"))
+	if main.Pn == extra.Pn || extra.Pn != "Büro" {
+		t.Fatalf("Profilnamen: %q / %q", main.Pn, extra.Pn)
+	}
+	if len(extra.Pages) != len(main.Pages)-1 {
+		t.Fatalf("Seiten: %d / %d", len(main.Pages), len(extra.Pages))
+	}
+	// Unbekannter Kumiki → Hauptmodell
+	if decode(t, e.ModelFor("kx")).Pn != main.Pn {
+		t.Fatal("unbekannter Kumiki bekommt nicht das Hauptmodell")
+	}
+	// Drücken auf dem weiteren Kumiki führt dessen Taste aus
+	if len(extra.Pages[0].B) == 0 {
+		t.Skip("Standardprofil ohne Tasten auf Seite 2")
+	}
+	cell := extra.Pages[0].B[0].N
+	done := e.HandlePressFrom("k2", relay.Press{Seq: extra.Seq, Page: 0, Cell: cell, ID: 1})
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("keine Rückmeldung")
+	}
+	if fb := e.ds("k2").fb; len(fb) < 2 || fb[1] != cell {
+		t.Fatalf("Rückmeldung nicht beim weiteren Kumiki: %v", fb)
+	}
+	if fb := e.ds("").fb; len(fb) != 0 {
+		t.Fatalf("Haupt-Kumiki bekam Rückmeldung: %v", fb)
 	}
 }

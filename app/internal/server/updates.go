@@ -83,6 +83,13 @@ func (u *UI) updateInstall(w http.ResponseWriter, r *http.Request) {
 	defer installMu.Unlock()
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	defer cancel()
+	if name, err := u.Store.Backup("vor-update-" + u.Version); err != nil {
+		u.Log.Errorf("Sicherung vor Update: %v", err)
+		writeErr(w, http.StatusInternalServerError, "Sicherung der Konfiguration fehlgeschlagen – Update abgebrochen: "+err.Error())
+		return
+	} else {
+		u.Log.Infof("Konfiguration vor dem Update gesichert: %s", name)
+	}
 	tmp := u.ExePath + ".new"
 	v, err := u.Update.Download(ctx, tmp)
 	if err != nil {

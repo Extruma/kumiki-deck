@@ -43,7 +43,7 @@ import (
 )
 
 // Version der App (per -ldflags "-X main.Version=…" überschreibbar).
-var Version = "0.6.5"
+var Version = "0.6.6"
 
 func main() {
 	if err := run(); err != nil {
@@ -142,11 +142,14 @@ func run() error {
 	ytc := youtube.New(log)
 	sprites := &sprite.Cache{Dir: filepath.Join(dir, "assets")}
 	pub := &sender.Publisher{Log: log}
+	group := &sender.Group{Log: log} // Sender weiterer Kumikis
+	group.Start(ctx)
 	dev := &server.Device{Store: store, Log: log}
 	eng := engine.New(engine.Options{Store: store, Platform: plat, OBS: obsc, HA: hac, Twitch: twc, YouTube: ytc, Log: log,
-		Notifier: pub, Sprites: sprites, OnRelayed: dev.Seen})
+		Notifier: fanout{pub, group}, Sprites: sprites, OnRelayed: dev.Seen})
 	dev.Engine = eng
 	pub.SetSource(eng)
+	group.Source = eng.SourceFor
 	sub := relay.New(log, eng.HandleRelay)
 	obsc.OnChange(eng.Changed)
 	hac.OnChange(eng.Changed)
@@ -163,6 +166,13 @@ func run() error {
 		ytc.Configure(c.Integrations.YouTube.APIKey, c.YouTubeChannels())
 		sub.Configure(relay.Settings{Enabled: c.Relay.Enabled, Server: c.Relay.Server, Topic: c.Relay.Topic, Token: c.Relay.Token})
 		pub.SetCredential(c.Sender)
+		creds := map[string]sender.Credential{}
+		for _, k := range c.Kumikis {
+			if !k.Sender.Empty() {
+				creds[k.ID] = k.Sender
+			}
+		}
+		group.Sync(creds)
 	}
 	apply(cfg)
 	store.Subscribe(apply)
@@ -209,7 +219,7 @@ func run() error {
 	// UI-Server (nur 127.0.0.1)
 	ui := &server.UI{Store: store, Engine: eng, Device: dev, OBS: obsc, HA: hac, Twitch: twc, YouTube: ytc, Platform: plat, Log: log,
 		Fingerprint: fp, Version: Version, ExePath: exe, AssetsDir: filepath.Join(dir, "assets"), Port: cfg.UI.Port,
-		Session: session, Relay: sub, Sender: pub, Sprites: sprites, Update: upd}
+		Session: session, Relay: sub, Sender: pub, Senders: group, Sprites: sprites, Update: upd}
 	ui.Restart = func() { restart = true; cancel(); plat.Quit() }
 	wg.Add(1)
 	go func() { defer wg.Done(); ui.RunWidgetCheck(ctx) }()
@@ -311,7 +321,20 @@ func uiURL(port int, session string) string {
 	return u
 }
 
+// fanout verteilt Engine-Ereignisse an mehrere Empfänger (Haupt-Sender und weitere Kumikis).
+type fanout []interface{ Notify(string) }
+
+func (f fanout) Notify(kind string) {
+	for _, n := range f {
+		n.Notify(kind)
+	}
+}
+
 func secrets(c *config.Config) []string {
-	return []string{c.Device.Token, c.Device.KumikiPass, c.Integrations.OBS.Password, c.Integrations.HomeAssistant.Token,
-		c.Integrations.Twitch.Secret, c.Integrations.YouTube.APIKey, c.Relay.Token, c.Relay.Topic, c.Sender.Secret}
+	out := []string{}
+	for _, k := range c.Kumikis {
+		out = append(out, k.Pass, k.Sender.Secret)
+	}
+	return append(out, c.Device.Token, c.Device.KumikiPass, c.Integrations.OBS.Password, c.Integrations.HomeAssistant.Token,
+		c.Integrations.Twitch.Secret, c.Integrations.YouTube.APIKey, c.Relay.Token, c.Relay.Topic, c.Sender.Secret)
 }

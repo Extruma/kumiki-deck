@@ -363,7 +363,7 @@ label.k { cursor: pointer; }
 
 .sessionlost { position: fixed; inset: 0; z-index: 1000; background: radial-gradient(900px 500px at 50% 35%, #1d1d25 0%, var(--bg) 70%); display: grid; place-items: center; padding: 24px; }
 .sl-card { max-width: 520px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.sl-logo { width: 52px; height: 52px; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23F57A1F'/%3E%3Cpath d='M8 9h6v6H8zM18 9h6v6h-6zM8 19h6v4H8zM18 19h6v4h-6z' fill='%23161008'/%3E%3C/svg%3E"); }
+.sl-logo { width: 52px; height: 52px; background: center / contain no-repeat url("favicon.png"); }
 .sl-card h1 { font-size: 24px; }
 .sl-card p { color: var(--muted); font-size: 15px; line-height: 1.55; }
 .sl-card .sl-small { font-size: 12.5px; }
@@ -383,3 +383,5 @@ label.k { cursor: pointer; }
 .chip.pick { padding: 3px 10px; cursor: pointer; color: var(--text); }
 .chip.pick:hover { border-color: var(--accent); }
 .chip.pick.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--panel2)); }
+.kcard { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.kcard input, .kcard select { flex: 1 1 140px; min-width: 0; }
