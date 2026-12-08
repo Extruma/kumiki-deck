@@ -257,7 +257,7 @@
     const gen = box.dataset.gen; const alive = () => box.dataset.gen === gen;
     const badge = (kind, text) => h('span', { class: 'lv ' + kind }, h('i', { class: 'dot', 'aria-hidden': 'true' }), text);
     const g = S.cfg.general || (S.cfg.general = {});
-    sect('App (Kumiki Deck für Windows)', 'Installiert: Version ' + ((S.status && S.status.version) || '?') + '. Die App fragt einmal täglich bei GitHub (Extruma/kumiki-deck → Releases) nach einer neuen Version.').forEach((n) => n && box.appendChild(n));
+    sect('App (Kumiki Deck)', 'Installiert: Version ' + ((S.status && S.status.version) || '?') + '. Die App fragt einmal täglich bei GitHub (Extruma/kumiki-deck → Releases) nach einer neuen Version.').forEach((n) => n && box.appendChild(n));
     const upOut = h('div', { class: 'testout', role: 'status' });
     const instB = h('button', { class: 'btn primary', type: 'button', style: 'display:none' }, KD.ico('download', 15), 'Jetzt installieren');
     const paintUp = (u) => {
@@ -320,7 +320,7 @@
   function generalView(box) {
     const g = S.cfg.general || (S.cfg.general = {}); const t = S.cfg.theme || (S.cfg.theme = {});
     sect('Allgemein').forEach((n) => n && box.appendChild(n));
-    box.appendChild(KD.switchEl(!!g.autostart, async (v) => {
+    if (S.status && S.status.os === 'windows') box.appendChild(KD.switchEl(!!g.autostart, async (v) => {
       try { const r = await KD.api('POST', '/api/autostart', { enabled: v }); g.autostart = r.enabled; if (S.saved) { S.saved.general.autostart = r.enabled; S.savedJson = JSON.stringify(S.saved); } KD.toast(r.enabled ? 'Autostart aktiviert' : 'Autostart ausgeschaltet', 'ok'); KD.refresh(); }
       catch (e) { KD.toast('Autostart nicht änderbar: ' + e.message, 'err'); KD.clear(box); generalView(box); }
     }, 'Kumiki Deck mit Windows starten'));
