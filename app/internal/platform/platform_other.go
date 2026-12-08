@@ -20,7 +20,7 @@ type otherPlatform struct {
 	quitOnce sync.Once
 }
 
-func newPlatform() Platform { return &otherPlatform{quit: make(chan struct{})} }
+func newOtherPlatform() *otherPlatform { return &otherPlatform{quit: make(chan struct{})} }
 
 func (p *otherPlatform) Name() string { return runtime.GOOS }
 

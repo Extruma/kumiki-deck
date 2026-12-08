@@ -1,7 +1,7 @@
 # Kumiki Deck
 
 Macht den [Kumiki](https://kumiki.xyz) zum Touch-Stream-Deck. Der Kumiki zeigt ein frei gestaltbares
-Tastenraster, eine kleine Windows-App führt die Aktionen aus: Hotkeys, Programme und Store-Apps,
+Tastenraster, eine kleine App für Windows und macOS führt die Aktionen aus: Hotkeys, Programme und Store-Apps,
 Medientasten, Mikro stumm, OBS (Szenen, Quellen, Stream, Aufnahme), Home Assistant, Webhooks,
 Textbausteine, Seitenwechsel und Mehrfach-Aktionen.
 
@@ -140,7 +140,7 @@ dem Widget `extruma-deck-widget-<version>.zip`, Prüfsummen und der Liste der Ä
 automatisch aus dem Quellcode (`.github/workflows/release.yml`), sobald auf `main` eine neue
 Versionsnummer (`app/cmd/kumikideck/main.go`) ankommt. Alle Änderungen im Überblick: [CHANGELOG.md](CHANGELOG.md).
 
-Das Widget steckt auch in der EXE und wird vom Einrichtungsassistenten installiert.
+Das Widget steckt auch in der Companion-App und wird vom Einrichtungsassistenten installiert.
 
 ## Selbst bauen
 
@@ -151,6 +151,26 @@ cd app
 go test ./...
 go build -trimpath -ldflags "-H windowsgui -s -w" -o kumikideck.exe ./cmd/kumikideck
 ```
+
+**Unter macOS** (macOS 13 oder neuer, Go 1.24+ und Xcode Command Line Tools):
+
+```sh
+./app/scripts/build-macos.sh
+open "app/dist/Kumiki Deck.app"
+```
+
+Der lokale Build erstellt eine ad-hoc-signierte App für die Architektur des Macs. Das
+Kumiki-Deck-Symbol in der Menüleiste öffnet die Einstellungen oder beendet die App.
+Die Konfiguration liegt unter `~/Library/Application Support/KumikiDeck`. Für Hotkeys,
+Texteingabe und Medientasten muss Kumiki Deck unter **Systemeinstellungen → Datenschutz
+& Sicherheit → Bedienungshilfen** freigegeben werden. `cmd` bzw. `win` entspricht der
+Befehlstaste. Buchstaben und Satzzeichen in Hotkeys beziehen sich auf die physischen
+US-Tastenpositionen.
+
+Unter macOS stehen Geräteanbindung, Weboberfläche, Netzwerk-Integrationen, Programmstart,
+App-Wechsel, URLs, Shell-Befehle, Hotkeys, Texteingabe und die üblichen Medientasten
+zur Verfügung. Mikrofonsteuerung, Lautstärkeaktionen mit Prozentwerten, Systemstatistiken,
+Spotify-Titelanzeige, Autostart und automatische App-Installation per Update bleiben Windows vorbehalten.
 
 **Von Linux/macOS für Windows** (Cross-Compile):
 
@@ -168,7 +188,7 @@ Versionsinfo stecken in `app/cmd/kumikideck/rsrc_windows_amd64.syso` (Quelle: `a
 
 - Getestet: Go-Kern (Unit-, Ende-zu-Ende- und Race-Tests), Widget im Lua-Testaufbau mit
   nachgebildeter Kumiki-API, Oberfläche im Browser, Einrichtung am echten Kumiki (Firmware 0.24.1).
-- Noch offen: macOS/Linux-Version der App, signierte EXE (ohne Signatur warnt SmartScreen).
+- Noch offen: Linux-Version der App, signierte EXE (ohne Signatur warnt SmartScreen).
 - Twitch- und YouTube-Abfrage sind mit nachgebildeten Antworten getestet, noch nicht mit echten Kanälen.
   Die YouTube-Erkennung liest die öffentliche Kanalseite und kann brechen, wenn YouTube sie umbaut.
 - Spotify: liest den Fenstertitel der Spotify-App für Windows (Desktop- oder Store-Version); der

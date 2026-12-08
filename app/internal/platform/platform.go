@@ -1,7 +1,7 @@
 // Copyright 2026 Yannik Blees / Extruma. MIT License mit Commons Clause (kein Verkauf), siehe LICENSE.
 
 // Package platform kapselt alles Betriebssystem-Spezifische.
-// Windows: platform_windows.go. Andere Systeme: platform_other.go (Stubs).
+// Native Implementierungen gibt es für Windows und macOS (mit cgo).
 // Dieses Interface ist der Vertrag zwischen Kern und Plattform-Schicht.
 package platform
 
@@ -88,5 +88,4 @@ type Platform interface {
 }
 
 // New liefert die Plattform-Implementierung für das aktuelle System.
-// Implementiert in platform_windows.go bzw. platform_other.go.
 func New() Platform { return newPlatform() }

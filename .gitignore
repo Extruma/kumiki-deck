@@ -8,3 +8,6 @@ widget/preview/scenes.json
 .DS_Store
 Thumbs.db
 *.swp
+
+# macOS-App-Bundle
+app/dist/
