@@ -35,3 +35,11 @@ func TestUIDrop(t *testing.T) {
 		t.Fatalf("unbekannt: %d %s", c, b)
 	}
 }
+
+func TestUIAppIcon(t *testing.T) {
+	e := newEnv(t)
+	w := uiReq(t, e.ui.Handler(), "POST", "/api/appicon", strings.NewReader(`{"path":"\\\\server\\share\\x.exe"}`), nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"image":""`) {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}

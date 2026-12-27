@@ -3,6 +3,13 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.6.8 – 2026-12-27
+
+- **„App auswählen …“ übernimmt Name und Symbol** der gewählten App – auch bei Microsoft-Store-Apps
+  wie Spotify. Ein eigenes Bild oder ein selbst geändertes Label bleibt erhalten.
+- Programmsymbole werden jetzt über die Windows-Shell gelesen; dadurch bekommen auch Store-Apps beim
+  Drag & Drop ihr Symbol.
+
 ## 0.6.7 – 2026-12-27
 
 - **Fehler „Zeitlimit erreicht in on_http“ behoben** (Widget 0.3.9): Seit Firmware 0.25 bricht der Kumiki

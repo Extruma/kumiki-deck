@@ -65,28 +65,20 @@ func (u *UI) drop(w http.ResponseWriter, r *http.Request) {
 		}
 		if res.Path == "" { // z. B. Store-App: über die Startmenü-Einträge suchen
 			if a, ok := u.findApp(base, ""); ok {
-				res.Path, icon = a.Path, ""
+				res.Path, icon, iconIdx = a.Path, a.Path, 0
 			}
 		}
 	default:
 		if a, ok := u.findApp(base, name); ok {
 			res.Path, res.Name = a.Path, a.Name
-			if strings.Contains(a.Path, `:\`) {
-				icon = a.Path
-			}
+			icon = a.Path
 		}
 	}
 	if res.Kind == "launch" && res.Path == "" {
 		writeErr(w, http.StatusUnprocessableEntity, "„"+name+"“ wurde nicht gefunden. Der Browser verrät den Speicherort gezogener Programme nicht – bitte die Verknüpfung (z. B. vom Desktop) ziehen oder „App auswählen …“ nutzen.")
 		return
 	}
-	if ie, ok := u.Platform.(platform.IconExtractor); ok && icon != "" && !strings.HasPrefix(strings.ToLower(icon), "shell:") {
-		if png, err := ie.IconPNG(icon, iconIdx); err == nil {
-			if id, err := u.saveAsset(png, "png"); err == nil {
-				res.Image = id
-			}
-		}
-	}
+	res.Image = u.iconAsset(icon, iconIdx)
 	writeJSON(w, 200, res)
 }
 
@@ -122,4 +114,34 @@ func (u *UI) findApp(name, exe string) (platform.App, bool) {
 		}
 	}
 	return platform.App{}, false
+}
+
+// iconAsset speichert das Programmsymbol als Bild und liefert die Asset-ID ("" = keins).
+func (u *UI) iconAsset(src string, idx int) string {
+	ie, ok := u.Platform.(platform.IconExtractor)
+	src = strings.TrimSpace(src)
+	if !ok || src == "" || strings.HasPrefix(src, `\\`) || strings.HasPrefix(src, "//") { // keine Netzwerkpfade
+		return ""
+	}
+	png, err := ie.IconPNG(src, idx)
+	if err != nil {
+		return ""
+	}
+	id, err := u.saveAsset(png, "png")
+	if err != nil {
+		return ""
+	}
+	return id
+}
+
+// appIcon: POST /api/appicon {path} → {image} (Symbol einer gewählten App, "" = keins).
+func (u *UI) appIcon(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Path string `json:"path"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&in); err != nil {
+		writeErr(w, http.StatusBadRequest, "Ungültige Anfrage")
+		return
+	}
+	writeJSON(w, 200, map[string]string{"image": u.iconAsset(in.Path, 0)})
 }

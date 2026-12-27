@@ -463,7 +463,16 @@
       case 'text': return KD.field(lbl, h('input', { type: 'text', value: a[k] || '', placeholder: f.ph || '', oninput: (e) => upd(e.target.value) }));
       case 'app': {
         const inp = h('input', { type: 'text', value: a[k] || '', placeholder: f.ph || '', oninput: (e) => set(() => { a[k] = e.target.value; delete a.name; }, sk) });
-        const pick = h('button', { class: 'btn small', type: 'button', onclick: () => pickApp((app) => { inp.value = app.path; KD.mutate(() => { a[k] = app.path; a.name = app.name; if (!b.style.label) b.style.label = app.name.slice(0, 12); }); }) }, KD.ico('search', 14), 'App auswählen …');
+        const pick = h('button', { class: 'btn small', type: 'button', onclick: () => pickApp(async (app) => {
+          inp.value = app.path;
+          const prev = a.name; const lab = b.style.label || '';
+          // Name übernehmen, solange das Label leer, „Neu“ oder der Name der vorher gewählten App ist
+          const takeLabel = !lab || lab === 'Neu' || (prev && lab === prev.slice(0, 12));
+          KD.mutate(() => { a[k] = app.path; a.name = app.name; if (takeLabel) b.style.label = app.name.slice(0, 12); });
+          if (b.style.image && !prev) return; // eigenes Bild behalten
+          try { const r = await KD.api('POST', '/api/appicon', { path: app.path }); if (r.image) { KD.mutate(() => { b.style.image = r.image; }); KD.toast('Name und Symbol von „' + app.name + '“ übernommen', 'ok'); } }
+          catch (e) { /* ohne Symbol weiter */ }
+        }) }, KD.ico('search', 14), 'App auswählen …');
         return KD.field(lbl, h('div', { class: 'row' }, inp, pick), a.name ? 'App: ' + a.name : 'Auch Microsoft-Store-Apps wie Spotify: „App auswählen …“');
       }
       case 'area': return KD.field(lbl, h('textarea', { rows: 3, placeholder: f.ph || '', oninput: (e) => upd(e.target.value) }, a[k] || ''));
