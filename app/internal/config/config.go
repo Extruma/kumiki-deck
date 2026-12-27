@@ -250,6 +250,7 @@ type Action struct {
 	Headers map[string]string `json:"headers,omitempty"`
 	Cmd     string            `json:"cmd,omitempty"`
 	Hidden  bool              `json:"hidden,omitempty"`
+	Keep    bool              `json:"keep,omitempty"` // Befehl: Fenster nach dem Ende offen lassen (cmd /K)
 	To      string            `json:"to,omitempty"`
 	MS      int               `json:"ms,omitempty"`
 	Value   int               `json:"value,omitempty"` // volume: Prozent; timer: Sekunden (0 = Stoppuhr)

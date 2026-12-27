@@ -81,8 +81,8 @@ func main() {
 	if *launch {
 		report("OpenURL", p.OpenURL("https://example.com"))
 		report("Launch notepad", p.Launch("notepad.exe", ""))
-		report("RunCommand (hidden)", p.RunCommand(`echo hallo > "%TEMP%\kumikideck-check.txt"`, true))
-		report("RunCommand (sichtbar)", p.RunCommand(`echo sichtbar & pause`, false))
+		report("RunCommand (hidden)", p.RunCommand(`echo hallo > "%TEMP%\kumikideck-check.txt"`, true, false))
+		report("RunCommand (sichtbar)", p.RunCommand(`echo sichtbar & pause`, false, false))
 	}
 	if *autostart {
 		report("SetAutostart(true)", p.SetAutostart(true, ""))

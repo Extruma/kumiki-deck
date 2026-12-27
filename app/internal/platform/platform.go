@@ -39,7 +39,7 @@ type Platform interface {
 	OpenURL(url string) error
 	// RunCommand startet einen Shell-Befehl (Windows: cmd /C), hidden = ohne Fenster.
 	// Wartet NICHT auf das Ende (kein Exit-Code); Fehler nur, wenn der Start scheitert.
-	RunCommand(cmd string, hidden bool) error
+	RunCommand(cmd string, hidden, keep bool) error
 
 	// MicMuted / SetMicMuted betreffen das Standard-Aufnahmegerät.
 	MicMuted() (bool, error)

@@ -3,6 +3,11 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.6.11 – 2026-12-27
+
+- **„Befehl ausführen“: neuer Schalter „Fenster offen lassen“** – startet den Befehl mit `cmd /K`, das
+  Fenster bleibt danach offen (z. B. für einen lokalen Server oder um Ausgaben und Fehler zu lesen).
+
 ## 0.6.10 – 2026-12-27
 
 - **Symbol je Zustand:** Unter *Zustand „an“* lässt sich das Symbol eigens anzeigen oder ausblenden

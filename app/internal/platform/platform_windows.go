@@ -141,16 +141,20 @@ func (w *winPlatform) OpenURL(raw string) error {
 	return shellExecute(u.String(), "", "")
 }
 
-// RunCommand starts the command via cmd /C and does not wait for it to finish
-// (fire and forget); the exit code is therefore not reported.
-func (w *winPlatform) RunCommand(command string, hidden bool) error {
+// RunCommand starts the command via cmd /C (keep: cmd /K, window stays open) and does
+// not wait for it to finish (fire and forget); the exit code is therefore not reported.
+func (w *winPlatform) RunCommand(command string, hidden, keep bool) error {
 	if strings.TrimSpace(command) == "" {
 		return errors.New("kein Befehl angegeben")
 	}
 	c := exec.Command("cmd")
 	// /S: strip exactly the outer quotes, so inner quotes survive unchanged
 	// (Go's default argument escaping is not understood by cmd.exe).
-	attr := &syscall.SysProcAttr{CmdLine: `cmd.exe /S /C "` + command + `"`}
+	sw := "/C"
+	if keep {
+		sw, hidden = "/K", false
+	}
+	attr := &syscall.SysProcAttr{CmdLine: `cmd.exe /S ` + sw + ` "` + command + `"`}
 	if hidden {
 		attr.HideWindow = true
 		attr.CreationFlags = createNoWindow

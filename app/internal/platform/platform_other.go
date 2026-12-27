@@ -103,7 +103,7 @@ func (p *otherPlatform) OpenURL(url string) error {
 	return ErrUnsupported
 }
 
-func (p *otherPlatform) RunCommand(cmd string, hidden bool) error {
+func (p *otherPlatform) RunCommand(cmd string, hidden, keep bool) error {
 	if strings.TrimSpace(cmd) == "" {
 		return errors.New("kein Befehl angegeben")
 	}
