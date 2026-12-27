@@ -22,7 +22,7 @@ import (
 // remoteInfo: GET /api/remote → {enabled, code} (Kopplungscode, nur wenn freigegeben).
 func (u *UI) remoteInfo(w http.ResponseWriter, r *http.Request) {
 	cfg := u.Store.Current()
-	out := map[string]any{"enabled": cfg.Remote.Enabled}
+	out := map[string]any{"enabled": cfg.Remote.Enabled, "pairing": u.pinState(), "link": u.linkInfo()}
 	if cfg.Remote.Enabled && cfg.Remote.Token != "" {
 		name, _ := os.Hostname()
 		hosts := LocalIPv4()
@@ -70,6 +70,10 @@ func (u *UI) pcAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if m := u.Store.Current().Remote.Main; m != nil {
+		writeErr(w, http.StatusConflict, "Dieser PC ist selbst mit „"+m.Name+"“ gekoppelt – PCs koppelst du am Haupt-PC.")
+		return
+	}
 	if code.Fingerprint == u.Fingerprint {
 		writeErr(w, http.StatusBadRequest, "Das ist der Code dieses PCs – bitte den Code vom anderen PC einfügen.")
 		return
@@ -115,6 +119,13 @@ func (u *UI) pcAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if added := pcByFingerprint(c, pc.Fingerprint); added != nil && added.Link == "" {
+		go func(p config.PC) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			u.linkOld(ctx, p)
+		}(*added)
+	}
 	writeJSON(w, 200, c.Masked())
 }
 
@@ -124,6 +135,7 @@ func (u *UI) pcRemove(w http.ResponseWriter, r *http.Request) {
 		ID string `json:"id"`
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in)
+	gone := u.Store.Current().PC(in.ID)
 	c, err := u.Store.Update(func(c *config.Config) error {
 		used, profs := 0, []string{}
 		for _, p := range c.Profiles {
@@ -157,6 +169,13 @@ func (u *UI) pcRemove(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if gone != nil && gone.Link != "" { // dort wieder eigene Decks
+		go func(p config.PC) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			_ = u.PCClient.Unlink(ctx, p)
+		}(*gone)
 	}
 	writeJSON(w, 200, c.Masked())
 }

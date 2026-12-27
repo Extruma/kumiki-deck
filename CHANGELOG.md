@@ -3,6 +3,22 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.8.0 – 2026-12-27
+
+- **Dieselben Decks auf allen PCs:** Alle Kumikis hängen an einem Haupt-PC. Gekoppelte PCs zeigen und
+  bearbeiten dieselben Kumikis, Profile und Tasten – gespeichert wird beim Haupt-PC. Oben wählst du
+  per Dropdown den Kumiki, dessen Deck du bearbeitest.
+- **Koppeln per PIN:** Der andere PC zeigt einen 6-stelligen PIN, der alle 45 Sekunden wechselt. Am
+  Haupt-PC eingeben – der Haupt-PC findet den PC im Heimnetz selbst. Nach drei falschen PINs gibt es
+  sofort einen neuen; nach zehn ruht die Kopplung fünf Minuten. Der lange Code bleibt als Notlösung.
+- **Rote Tasten:** Zeigt eine Taste auf einen PC, der gerade nicht erreichbar ist, wird sie am Kumiki
+  und in der Vorschau rot.
+- **Kein Überschreiben mehr:** Hängt ein Kumiki schon an einem anderen PC, bricht die Einrichtung ab und
+  schlägt vor, die PCs zu koppeln (auf Wunsch trotzdem hier einrichten).
+- „PC“ ist aus der Kopfzeile verschwunden: Den Standard-PC stellst du in den Profil-Einstellungen
+  (Stift neben dem Profil) ein, an jeder Taste unter „Ausführen auf“.
+- Bereits gekoppelte PCs (0.7.x) bekommen den Zugang zu den Decks automatisch, sobald sie 0.8.0 haben.
+
 ## 0.7.3 – 2026-12-27
 
 - **Standard-PC je Profil:** Oben neben dem Profil lässt sich wählen, auf welchem PC die Tasten dieses

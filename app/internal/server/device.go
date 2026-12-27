@@ -36,12 +36,21 @@ type Device struct {
 	Store  *config.Store
 	Engine *engine.Engine
 	Log    *logx.Logger
+	Pin    *remote.Pin // Kopplungs-PIN (Zweitrechner); nil = Kopplung per PIN aus
 
 	mu       sync.Mutex
 	lastSeen time.Time
 	lastIP   string
 	lastFail time.Time
 	seen     map[string]time.Time // weitere Kumikis: ID → letzter Kontakt
+	ui       *UI                  // für Oberflächen-Anfragen gekoppelter PCs (Haupt-PC)
+}
+
+// SetUI verbindet den Geräte-Server mit der Oberfläche (für gekoppelte PCs).
+func (d *Device) SetUI(u *UI) {
+	d.mu.Lock()
+	d.ui = u
+	d.mu.Unlock()
 }
 
 // SeenAt liefert den letzten Kontakt eines weiteren Kumiki (Null, wenn nie).
@@ -107,8 +116,23 @@ func (d *Device) Seen() {
 // POST /api/deck/press (kumiki.local_post, PROTOCOL.md §2a).
 func (d *Device) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimSuffix(r.URL.Path, "/")
-	if path == remote.PathRun || path == remote.PathPing {
+	switch {
+	case path == remote.PathRun || path == remote.PathPing || path == remote.PathLink || path == remote.PathUnlink:
 		d.remoteCall(w, r, path)
+		return
+	case path == remote.PathHello || path == remote.PathPair:
+		if r.Method != http.MethodPost {
+			jsonErr(w, http.StatusMethodNotAllowed, `{"err":"method"}`)
+			return
+		}
+		if path == remote.PathHello {
+			d.hello(w)
+		} else {
+			d.pair(w, r)
+		}
+		return
+	case strings.HasPrefix(path, remote.PathUI+"/"):
+		d.linked(w, r)
 		return
 	}
 	isPress := path == "/api/deck/press"
@@ -241,6 +265,10 @@ func (d *Device) remoteCall(w http.ResponseWriter, r *http.Request, path string)
 			d.Log.Errorf("Anderer PC: Zugriff von %s abgelehnt (nicht freigegeben oder falsches Token)", clientIP(r))
 		}
 		jsonErr(w, http.StatusUnauthorized, `{"err":"token"}`)
+		return
+	}
+	if path == remote.PathLink || path == remote.PathUnlink {
+		d.link(w, r, path)
 		return
 	}
 	if path == remote.PathPing {

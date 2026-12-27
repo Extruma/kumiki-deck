@@ -94,17 +94,20 @@ type UI struct {
 	Version     string
 	ExePath     string
 	AssetsDir   string
-	Port        int              // tatsächlicher Port (für Host-/Origin-Prüfung)
-	Session     string           // Sitzungstoken; alle /api/-Anfragen brauchen es
-	Relay       RelayInfo        // darf nil sein
-	Sender      SenderInfo       // darf nil sein
-	Sprites     *sprite.Cache    // für /api/sprite?asset=
-	Update      *update.Checker  // darf nil sein
-	Restart     func(exe string) // beendet die App und startet die (neue) EXE; nil = nicht möglich
-	Senders     *sender.Group    // Sender weiterer Kumikis (darf nil sein)
-	PCClient    *remote.Client   // Aktionen auf weiteren PCs
+	Port        int                                                    // tatsächlicher Port (für Host-/Origin-Prüfung)
+	Session     string                                                 // Sitzungstoken; alle /api/-Anfragen brauchen es
+	Relay       RelayInfo                                              // darf nil sein
+	Sender      SenderInfo                                             // darf nil sein
+	Sprites     *sprite.Cache                                          // für /api/sprite?asset=
+	Update      *update.Checker                                        // darf nil sein
+	Restart     func(exe string)                                       // beendet die App und startet die (neue) EXE; nil = nicht möglich
+	Senders     *sender.Group                                          // Sender weiterer Kumikis (darf nil sein)
+	PCClient    *remote.Client                                         // Aktionen auf weiteren PCs
+	Pin         *remote.Pin                                            // Kopplungs-PIN dieses PCs (Zweitrechner)
+	Scan        func(ctx context.Context, port int) []remote.Candidate // Suche im Heimnetz (nil = alle eigenen /24-Netze; Tests)
 
 	auth uiAuth
+	api  http.Handler // API ohne Schutzprüfungen (für gekoppelte PCs, Haupt-PC)
 
 	fontsMu sync.Mutex
 	fonts   []string
@@ -168,6 +171,8 @@ func (u *UI) Handler() http.Handler {
 	m.HandleFunc("POST /api/pcs", u.pcAdd)
 	m.HandleFunc("POST /api/pcs/remove", u.pcRemove)
 	m.HandleFunc("POST /api/pcs/test", u.pcTest)
+	m.HandleFunc("POST /api/pcs/pin", u.pcPin)
+	m.HandleFunc("POST /api/link/remove", u.linkRemove)
 	m.HandleFunc("GET /assets/{id}", u.asset)
 	m.HandleFunc("GET /api/obs/scenes", u.obsScenes)
 	m.HandleFunc("GET /api/obs/sources", u.obsSources)
@@ -190,7 +195,8 @@ func (u *UI) Handler() http.Handler {
 		writeErr(w, http.StatusNotFound, "Unbekannter API-Pfad oder falsche Methode")
 	})
 	m.Handle("/", ui.Handler())
-	return u.guard(m)
+	u.api = m
+	return u.guard(u.linkProxy(m))
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -320,7 +326,29 @@ func (u *UI) putConfig(w http.ResponseWriter, r *http.Request) {
 	u.saveAndRespond(w, c)
 }
 
-func (u *UI) status(w http.ResponseWriter, r *http.Request) {
+func (u *UI) status(w http.ResponseWriter, r *http.Request) { u.writeStatus(w, nil) }
+
+// writeStatus schreibt /api/status. main ist der Zustand des Haupt-PCs (gekoppelter PC):
+// Kumikis, Profile und Seiten kommen von dort, Version, Updates und Firewall von hier.
+func (u *UI) writeStatus(w http.ResponseWriter, main map[string]any) {
+	st := u.statusMap()
+	st["pcsDown"] = u.Engine.PCDown()
+	if link := u.linkInfo(); link != nil {
+		if main != nil {
+			for _, k := range []string{"version", "update", "winget", "os", "firewall", "background"} {
+				main[k] = st[k]
+			}
+			st = main
+		} else {
+			st["device"] = DeviceStatus{}
+			st["kumikis"] = []any{}
+		}
+		st["link"] = link
+	}
+	writeJSON(w, 200, st)
+}
+
+func (u *UI) statusMap() map[string]any {
 	es := u.Engine.Status()
 	var obsSt obs.State
 	if u.OBS != nil {
@@ -342,7 +370,7 @@ func (u *UI) status(w http.ResponseWriter, r *http.Request) {
 	if warnings == nil {
 		warnings = []config.ValidationError{}
 	}
-	writeJSON(w, 200, map[string]any{
+	return map[string]any{
 		"device":        u.Device.Status(),
 		"kumikis":       u.kumikiStatus(),
 		"obs":           obsSt,
@@ -364,7 +392,7 @@ func (u *UI) status(w http.ResponseWriter, r *http.Request) {
 		"warnings":      warnings,
 		"background":    platform.Background(),
 		"firewall":      u.firewallState(),
-	})
+	}
 }
 
 // Resource ist die am Gerät einzutragende Ressource (Manifest permissions.local).

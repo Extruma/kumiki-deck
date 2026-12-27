@@ -78,7 +78,9 @@ Label; Systemwerte aktualisieren sich am Kumiki etwa alle 10 Sekunden.
   App-Update mit einem Klick inklusive Prüfsummen-Kontrolle, Widget-Update mit einem Klick
 - **Hilfe-Center** mit Fragen & Antworten und fertiger E-Mail für Wünsche und Fehler; **Tour** beim ersten Start
 - **Alles zurücksetzen** – auf Wunsch auch auf dem Kumiki, wie beim ersten Start
-- **Mehrere PCs mit einem Kumiki:** Tasten können Aktionen auf einem zweiten PC ausführen (z. B. Laptop)
+- **Mehrere PCs, dieselben Decks:** Kopplung per 6-stelligem PIN. Alle Kumikis hängen am Haupt-PC,
+  jeder gekoppelte PC zeigt und bearbeitet dieselben Decks, jede Taste kann auf jedem PC etwas
+  ausführen. Ist ein Ziel-PC nicht erreichbar, wird die Taste rot.
 - **Mehrere Kumikis an einem PC** (bis zu 9), z. B. einer fürs Streaming und einer fürs Büro – jeder
   mit eigenem Profil oder demselben wie der Haupt-Kumiki, unabhängig blätternd
 - **Automatische Sicherung** der Konfiguration vor jedem Update, Import und jeder Einrichtung;

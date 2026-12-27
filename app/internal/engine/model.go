@@ -304,6 +304,7 @@ func (e *Engine) build(withBudget bool, dev string) Model {
 			delete(e.hist, old)
 		}
 	}
+	down := e.pcDown
 	ons := map[string]bool{}
 	for pi := range p.Pages {
 		pg := &p.Pages[pi]
@@ -375,6 +376,9 @@ func (e *Engine) build(withBudget bool, dev string) Model {
 				}
 			} else if mb.I != "" {
 				mb.Oi = "-"
+			}
+			if btnDown(down, p, b) { // Ziel-PC nicht erreichbar → rot
+				mb.Bg, mb.Obg = DownBG, DownBG
 			}
 			mp.B = append(mp.B, mb)
 		}

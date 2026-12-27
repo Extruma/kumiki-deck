@@ -6,6 +6,7 @@ package config
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"math/big"
@@ -39,8 +40,20 @@ type Config struct {
 
 // Remote: Dieser PC nimmt Aktionen von einem anderen Kumiki-Deck-PC an (Zweitrechner).
 type Remote struct {
-	Enabled bool   `json:"enabled,omitempty"`
-	Token   string `json:"token,omitempty"` // geheim
+	Enabled bool      `json:"enabled,omitempty"`
+	Token   string    `json:"token,omitempty"` // geheim
+	Main    *MainLink `json:"main,omitempty"`  // Haupt-PC, dessen Decks dieser PC bearbeitet (nil = eigene Decks)
+}
+
+// MainLink: Verbindung eines gekoppelten PCs zum Haupt-PC. Ist sie gesetzt, zeigt und
+// bearbeitet die Oberfläche dieses PCs die Decks des Haupt-PCs (alle Kumikis hängen dort).
+type MainLink struct {
+	Name        string   `json:"name"`
+	Hosts       []string `json:"hosts"`
+	Port        int      `json:"port"`
+	Token       string   `json:"token"`       // geheim (Link-Token, vom Haupt-PC vergeben)
+	Fingerprint string   `json:"fingerprint"` // SHA-256 des Zertifikats des Haupt-PCs
+	Self        string   `json:"self"`        // ID dieses PCs in der Liste des Haupt-PCs
 }
 
 // PC ist ein weiterer Rechner mit Kumiki Deck, auf dem Aktionen laufen können.
@@ -49,8 +62,21 @@ type PC struct {
 	Name        string   `json:"name"`
 	Hosts       []string `json:"hosts"` // IP-Adressen und Rechnername, in dieser Reihenfolge versucht
 	Port        int      `json:"port"`
-	Token       string   `json:"token"`       // geheim
-	Fingerprint string   `json:"fingerprint"` // SHA-256 des Zertifikats (AB:CD:…)
+	Token       string   `json:"token"`          // geheim
+	Fingerprint string   `json:"fingerprint"`    // SHA-256 des Zertifikats (AB:CD:…)
+	Link        string   `json:"link,omitempty"` // geheim: damit bearbeitet dieser PC die Decks hier
+}
+
+// PCByLink sucht den PC mit diesem Link-Token (zeitkonstanter Vergleich, nil = keiner).
+func (c *Config) PCByLink(tok string) *PC {
+	var hit *PC
+	for i := range c.PCs {
+		l := c.PCs[i].Link
+		if l != "" && len(l) == len(tok) && subtle.ConstantTimeCompare([]byte(l), []byte(tok)) == 1 {
+			hit = &c.PCs[i]
+		}
+	}
+	return hit
 }
 
 // PC liefert den weiteren PC mit dieser ID (nil, wenn unbekannt).
@@ -428,8 +454,12 @@ func (c *Config) Masked() *Config {
 		mask(&m.Kumikis[i].Pass)
 	}
 	mask(&m.Remote.Token)
+	if m.Remote.Main != nil {
+		mask(&m.Remote.Main.Token)
+	}
 	for i := range m.PCs {
 		mask(&m.PCs[i].Token)
+		mask(&m.PCs[i].Link)
 	}
 	return m
 }
@@ -453,9 +483,9 @@ func (c *Config) WithoutSecrets() *Config {
 	for i := range m.Kumikis {
 		m.Kumikis[i].Sender, m.Kumikis[i].Pass = Sender{}, ""
 	}
-	m.Remote.Token = ""
+	m.Remote.Token, m.Remote.Main = "", nil
 	for i := range m.PCs {
-		m.PCs[i].Token = ""
+		m.PCs[i].Token, m.PCs[i].Link = "", ""
 	}
 	return m
 }
@@ -482,9 +512,13 @@ func (c *Config) Unmask(old *Config) {
 		}
 	}
 	keep(&c.Remote.Token, old.Remote.Token)
+	if c.Remote.Main != nil && old.Remote.Main != nil {
+		keep(&c.Remote.Main.Token, old.Remote.Main.Token)
+	}
 	for i := range c.PCs {
 		if o := old.PC(c.PCs[i].ID); o != nil {
 			keep(&c.PCs[i].Token, o.Token)
+			keep(&c.PCs[i].Link, o.Link)
 		}
 	}
 }

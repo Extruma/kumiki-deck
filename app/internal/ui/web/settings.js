@@ -170,10 +170,12 @@
         if (j.done) head.appendChild(h('div', { class: 'note ' + (j.ok ? 'ok' : 'bad') }, KD.ico(j.ok ? 'check' : 'warn', 16), h('span', null, j.ok ? 'Fertig! Der Kumiki ist eingerichtet – tippe am Gerät auf eine Taste.' : 'Nicht alles hat geklappt. Siehe den markierten Schritt, korrigiere die Angabe und starte erneut – oder richte es unter „Manuell“ ein.')));
         go.disabled = !!j.running;
       };
-      const poll = async () => { if (!alive()) { clearInterval(setupTimer); return; } try { const j = await KD.api('GET', '/api/setup'); paint(j); if (!j.running) { clearInterval(setupTimer); setupTimer = null; refreshDev(); } } catch (e) { /* weiter */ } };
-      const go = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-        try { try { localStorage.setItem('kd.senderName', nm.value.trim()); } catch (e) { /* egal */ } const j = await KD.api('POST', '/api/setup', { ip: ip.value.trim(), password: pw.value, name: nm.value.trim() }); pw.value = ''; paint(j); clearInterval(setupTimer); setupTimer = setInterval(poll, 700); }
-        catch (e) { KD.toast(e.message, 'err'); } } }, KD.ico('check', 15), 'Einrichten');
+      let lastBody = null;
+      const start = async (force) => {
+        try { try { localStorage.setItem('kd.senderName', nm.value.trim()); } catch (e) { /* egal */ } const body = force && lastBody ? Object.assign({}, lastBody, { force: true }) : { ip: ip.value.trim(), password: pw.value, name: nm.value.trim() }; lastBody = body; const j = await KD.api('POST', '/api/setup', body); pw.value = ''; paint(j); clearInterval(setupTimer); setupTimer = setInterval(poll, 700); }
+        catch (e) { KD.toast(e.message, 'err'); } };
+      const poll = async () => { if (!alive()) { clearInterval(setupTimer); return; } try { const j = await KD.api('GET', '/api/setup'); paint(j); if (!j.running) { clearInterval(setupTimer); setupTimer = null; refreshDev(); KD.setupConflict(j, () => start(true)); } } catch (e) { /* weiter */ } };
+      const go = h('button', { class: 'btn primary', type: 'button', onclick: () => start(false) }, KD.ico('check', 15), 'Einrichten');
       KD.api('GET', '/api/setup').then((j) => { if (j && j.steps && j.steps.length) paint(j); if (j && j.running) setupTimer = setInterval(poll, 700); }).catch(() => {});
       return h('section', { class: 'wstep' },
         h('p', { class: 'dlg-text' }, 'Gib die IP-Adresse des Kumiki ein (steht in den Geräteeinstellungen am Kumiki). Ist die Geräteseite mit einem Passwort gesperrt, trag es dazu ein. Die App installiert dann das Widget, koppelt den Sender, trägt die Freigaben ein und testet die Verbindung.'),
@@ -206,13 +208,13 @@
         try { const c = await KD.api('POST', '/api/kumikis', k); S.cfg.kumikis = KD.clone(c.kumikis || []); if (S.saved) { S.saved.kumikis = KD.clone(S.cfg.kumikis); S.savedJson = JSON.stringify(S.saved); } KD.toast('Gespeichert', 'ok'); redraw(); }
         catch (e) { KD.toast(e.message, 'err'); btn.disabled = false; }
       };
-      const runSetup = async (k) => {
+      const runSetup = async (k, force) => {
         KD.clear(out); const steps = h('ol', { class: 'steps setup' }); out.appendChild(h('p', { class: 'muted small' }, 'Richte „' + k.name + '“ ein …')); out.appendChild(steps);
         const ICON = { wait: '○', run: '…', ok: '✓', skip: '–', fail: '✗' };
         const paint = (j) => { KD.clear(steps); (j.steps || []).forEach((s) => steps.appendChild(h('li', { class: 'st-' + s.state }, h('strong', null, ICON[s.state] + ' ' + s.name), s.msg ? h('span', { class: 'muted small' }, ' – ' + s.msg) : null))); if (j.done) steps.appendChild(h('li', null, h('div', { class: 'note ' + (j.ok ? 'ok' : 'bad') }, KD.ico(j.ok ? 'check' : 'warn', 16), h('span', null, j.ok ? '„' + k.name + '“ ist eingerichtet.' : 'Nicht alles hat geklappt – siehe den markierten Schritt.')))); };
-        try { paint(await KD.api('POST', '/api/setup', { kumiki: k.id, name: localStorage.getItem('kd.senderName') || P.dev.hostname || 'PC' })); } catch (e) { KD.toast(e.message, 'err'); return; }
+        try { paint(await KD.api('POST', '/api/setup', { kumiki: k.id, force: !!force, name: localStorage.getItem('kd.senderName') || P.dev.hostname || 'PC' })); } catch (e) { KD.toast(e.message, 'err'); return; }
         clearInterval(setupTimer);
-        setupTimer = setInterval(async () => { if (!alive()) { clearInterval(setupTimer); return; } try { const j = await KD.api('GET', '/api/setup'); paint(j); if (!j.running) { clearInterval(setupTimer); setupTimer = null; syncCfg(); } } catch (e) { /* weiter */ } }, 700);
+        setupTimer = setInterval(async () => { if (!alive()) { clearInterval(setupTimer); return; } try { const j = await KD.api('GET', '/api/setup'); paint(j); if (!j.running) { clearInterval(setupTimer); setupTimer = null; syncCfg(); KD.setupConflict(j, () => runSetup(k, true)); } } catch (e) { /* weiter */ } }, 700);
       };
       const row = (k) => {
         const nm = h('input', { type: 'text', value: k.name || '', maxlength: 30, 'aria-label': 'Name' });
@@ -315,13 +317,13 @@
       if (j.done) out.appendChild(h('div', { class: 'note ' + (j.ok ? 'ok' : 'bad') }, KD.ico(j.ok ? 'check' : 'warn', 16), h('span', null, j.ok ? 'Fertig: Widget ' + (W && W.bundled || '') + ' ist installiert und eingerichtet.' : 'Nicht alles hat geklappt – siehe markierten Schritt.')));
       out.appendChild(h('ol', { class: 'steps setup' }, ...(j.steps || []).map((s) => h('li', null, h('strong', null, ICON[s.state] + ' ' + s.name), s.msg ? h('span', { class: 'muted small' }, ' – ' + s.msg) : null))));
     };
-    btn.onclick = async () => {
+    btn.onclick = async (ev, force) => {
       btn.disabled = true;
-      try { paint(await KD.api('POST', '/api/setup', {})); } catch (e) { KD.clear(out); out.appendChild(h('div', { class: 'note bad' }, KD.ico('warn', 16), h('span', null, e.message))); btn.disabled = false; return; }
+      try { paint(await KD.api('POST', '/api/setup', force === true ? { force: true } : {})); } catch (e) { KD.clear(out); out.appendChild(h('div', { class: 'note bad' }, KD.ico('warn', 16), h('span', null, e.message))); btn.disabled = false; return; }
       clearInterval(tm);
       tm = setInterval(async () => {
         if (!alive()) { clearInterval(tm); return; }
-        try { const j = await KD.api('GET', '/api/setup'); paint(j); if (!j.running) { clearInterval(tm); btn.disabled = false; load(); } } catch (e) { /* weiter */ }
+        try { const j = await KD.api('GET', '/api/setup'); paint(j); if (!j.running) { clearInterval(tm); btn.disabled = false; load(); KD.setupConflict(j, () => btn.onclick(null, true)); } } catch (e) { /* weiter */ }
       }, 700);
     };
     load();
@@ -467,50 +469,98 @@
     } }, KD.ico('trash', 15), 'Alles zurücksetzen …'));
   }
 
-  /* ----- Mehrere PCs: ein Kumiki steuert auch einen zweiten PC (z. B. Laptop) ----- */
+  /* ----- Mehrere PCs: alle Kumikis hängen am Haupt-PC, gekoppelte PCs bearbeiten dieselben Decks ----- */
   async function pcsView(box) {
+    const gen = box.dataset.gen; const alive = () => box.dataset.gen === gen && document.body.contains(box);
     const setPCs = (c) => { S.cfg.pcs = KD.clone(c.pcs || []); if (S.saved) { S.saved.pcs = KD.clone(S.cfg.pcs); S.savedJson = JSON.stringify(S.saved); } };
-    sect('Mehrere PCs', 'Ein Kumiki kann Tasten auch auf einem anderen PC ausführen, z. B. auf dem Laptop neben dem Rechner. Der Kumiki bleibt mit diesem PC verbunden; beide PCs müssen an sein und Kumiki Deck laufen haben.').forEach((n) => n && box.appendChild(n));
+    const link = S.status && S.status.link;
+    sect('Mehrere PCs', 'Alle Kumikis hängen an einem Haupt-PC. Gekoppelte PCs zeigen und bearbeiten dieselben Decks, und jede Taste kann auf jedem gekoppelten PC etwas ausführen. Der Haupt-PC muss dafür an sein.').forEach((n) => n && box.appendChild(n));
     box.appendChild(h('ol', { class: 'small', style: 'margin:0 0 12px 18px' },
-      h('li', null, 'Auf dem anderen PC (z. B. Laptop) Kumiki Deck starten und hier unten „Dieser PC darf gesteuert werden“ einschalten. Den angezeigten Code kopieren.'),
-      h('li', null, 'Auf dem PC, mit dem der Kumiki verbunden ist, den Code bei „PC hinzufügen“ einfügen.'),
-      h('li', null, 'An einer Taste unter „Aktionen“ bei „Ausführen auf“ den anderen PC wählen.')));
-    // Liste der gekoppelten PCs
-    box.appendChild(h('h3', { class: 'stitle' }, 'Weitere PCs, die dieser PC steuert'));
+      h('li', null, 'Am anderen PC Kumiki Deck starten und unten „Von anderem PC steuern lassen“ einschalten – er zeigt einen 6-stelligen PIN.'),
+      h('li', null, 'Am Haupt-PC (dort sind die Kumikis eingerichtet) den PIN bei „PC hinzufügen“ eingeben.'),
+      h('li', null, 'Fertig: Beide PCs zeigen dieselben Decks. An einer Taste unter „Ausführen auf“ wählst du, auf welchem PC sie läuft.')));
+    // Liste der gekoppelten PCs (beim gekoppelten PC: die des Haupt-PCs)
+    box.appendChild(h('h3', { class: 'stitle' }, link ? 'PCs am Haupt-PC „' + link.name + '“' : 'Gekoppelte PCs'));
     const list = h('div');
     const paintList = () => {
       KD.clear(list);
-      const pcs = S.cfg.pcs || [];
+      const pcs = S.cfg.pcs || []; const down = (S.status && S.status.pcsDown) || [];
       if (!pcs.length) list.appendChild(h('p', { class: 'muted small' }, 'Noch kein weiterer PC gekoppelt.'));
       pcs.forEach((p) => {
-        const st = h('span', { class: 'muted small' });
-        list.appendChild(h('div', { class: 'kcard' }, h('div', { class: 'row' }, KD.ico('monitor', 16), h('strong', null, p.name), h('span', { class: 'muted small' }, (p.hosts || []).join(', ')), st),
+        const st = h('span', { class: 'muted small' }, down.includes(p.id) ? ' ✗ nicht erreichbar' : '');
+        const me = link && link.self === p.id;
+        list.appendChild(h('div', { class: 'kcard' }, h('div', { class: 'row' }, KD.ico('monitor', 16), h('strong', null, p.name + (me ? ' (dieser PC)' : '')), h('span', { class: 'muted small' }, (p.hosts || []).slice(0, 2).join(', ')), st),
           h('div', { class: 'row' },
             h('button', { class: 'btn small', type: 'button', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; st.textContent = ' prüfe …'; try { await KD.api('POST', '/api/pcs/test', { id: p.id }); st.textContent = ' ✓ erreichbar'; } catch (err) { st.textContent = ' ✗ ' + err.message; } b.disabled = false; } }, KD.ico('refresh', 14), 'Verbindung testen'),
-            h('button', { class: 'btn small danger', type: 'button', onclick: async () => { try { setPCs(await KD.api('POST', '/api/pcs/remove', { id: p.id })); paintList(); } catch (err) { KD.toast(err.message, 'err'); } } }, KD.ico('trash', 14), 'Entfernen'))));
+            h('button', { class: 'btn small danger', type: 'button', onclick: async () => { if (!(await KD.confirm('„' + p.name + '“ entfernen?', 'Tasten können danach nichts mehr auf diesem PC ausführen; er zeigt wieder seine eigenen Decks.', 'Entfernen', true))) return; try { setPCs(await KD.api('POST', '/api/pcs/remove', { id: p.id })); paintList(); } catch (err) { KD.toast(err.message, 'err'); } } }, KD.ico('trash', 14), 'Entfernen'))));
       });
     };
     paintList(); box.appendChild(list);
-    const code = h('input', { type: 'text', placeholder: 'KDPC1.…', spellcheck: 'false', 'aria-label': 'Kopplungscode des anderen PCs' });
+    // PC hinzufügen per PIN
+    const pin = h('input', { type: 'text', inputmode: 'numeric', maxlength: 7, placeholder: '123456', autocomplete: 'off', 'aria-label': 'PIN vom anderen PC', style: 'max-width:140px;font-size:20px;letter-spacing:4px;text-align:center' });
+    const msg = h('span', { class: 'muted small', role: 'status' });
     const add = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-      add.disabled = true;
-      try { setPCs(await KD.api('POST', '/api/pcs', { code: code.value })); code.value = ''; paintList(); KD.toast('PC gekoppelt – jetzt an einer Taste „Ausführen auf“ wählen', 'ok'); }
-      catch (err) { KD.toast(err.message, 'err'); }
+      add.disabled = true; msg.textContent = ' suche den PC im Heimnetz …';
+      try { const r = await KD.api('POST', '/api/pcs/pin', { pin: pin.value }); setPCs(r.config || {}); pin.value = ''; msg.textContent = ''; paintList(); KD.toast('„' + r.name + '“ gekoppelt – dort siehst du jetzt dieselben Decks', 'ok'); }
+      catch (err) { msg.textContent = ''; KD.toast(err.message, 'err'); }
       add.disabled = false;
     } }, KD.ico('plus', 15), 'PC hinzufügen');
-    box.appendChild(KD.field('Kopplungscode vom anderen PC', h('div', { class: 'row' }, code, add), 'Die App prüft die Verbindung vor dem Speichern.'));
-    // Dieser PC als Zweitrechner
+    pin.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add.click(); } });
+    if (!link) box.appendChild(KD.field('PIN vom anderen PC', h('div', { class: 'row' }, pin, add, msg), 'Der PIN wechselt alle 45 Sekunden. Beide PCs müssen im selben Heimnetz sein.'));
+    const code = h('input', { type: 'text', placeholder: 'KDPC1.…', spellcheck: 'false', 'aria-label': 'Kopplungscode des anderen PCs' });
+    const addC = h('button', { class: 'btn small', type: 'button', onclick: async () => {
+      addC.disabled = true;
+      try { setPCs(await KD.api('POST', '/api/pcs', { code: code.value })); code.value = ''; paintList(); KD.toast('PC gekoppelt', 'ok'); }
+      catch (err) { KD.toast(err.message, 'err'); }
+      addC.disabled = false;
+    } }, 'Mit Code koppeln');
+    if (!link) box.appendChild(h('details', { class: 'small' }, h('summary', null, 'Findet der PIN den PC nicht? Mit Kopplungscode koppeln'),
+      KD.field('Kopplungscode vom anderen PC', h('div', { class: 'row' }, code, addC), 'Den Code zeigt der andere PC unten unter „Kopplungscode anzeigen“.')));
+
+    // Dieser PC als gekoppelter PC
     box.appendChild(h('h3', { class: 'stitle' }, 'Dieser PC'));
     const out = h('div');
+    let timer = null;
     const paint = (r) => {
-      KD.clear(out);
-      out.appendChild(KD.switchEl(!!r.enabled, async (v) => { try { paint(await KD.api('POST', '/api/remote', { enabled: v })); } catch (e) { KD.toast(e.message, 'err'); } }, 'Dieser PC darf von einem anderen PC gesteuert werden'));
-      if (!r.enabled || !r.code) return;
-      const ta = h('textarea', { rows: 3, readonly: '', spellcheck: 'false', style: 'font-family:monospace;font-size:12px' }, r.code);
-      out.appendChild(KD.field('Kopplungscode für den anderen PC', ta, 'Wie ein Passwort behandeln: Wer den Code hat, kann im Heimnetz Aktionen auf diesem PC auslösen.'));
-      out.appendChild(h('div', { class: 'row' },
-        h('button', { class: 'btn small', type: 'button', onclick: async () => { const ok = await KD.copyText(r.code); KD.toast(ok ? 'Code kopiert' : 'Kopieren nicht möglich', ok ? 'ok' : 'err'); } }, KD.ico('copy', 14), 'Code kopieren'),
-        h('button', { class: 'btn small', type: 'button', onclick: async () => { if (!(await KD.confirm('Neuen Code erzeugen?', 'Der alte Code funktioniert danach nicht mehr; der andere PC muss neu koppeln.', 'Neu erzeugen', true))) return; try { paint(await KD.api('POST', '/api/remote', { enabled: true, renew: true })); } catch (e) { KD.toast(e.message, 'err'); } } }, KD.ico('refresh', 14), 'Neuen Code erzeugen')));
+      KD.clear(out); clearInterval(timer);
+      if (r.link) {
+        out.appendChild(h('div', { class: 'note ' + (r.link.online ? 'ok' : 'bad'), role: 'note' }, KD.ico(r.link.online ? 'check' : 'warn', 16),
+          h('span', null, 'Gekoppelt mit dem Haupt-PC „' + r.link.name + '“ – du bearbeitest hier dessen Decks.' + (r.link.online ? '' : ' Er ist gerade nicht erreichbar.'))));
+        out.appendChild(h('div', { class: 'row', style: 'margin:8px 0 12px' }, h('button', { class: 'btn small danger', type: 'button', onclick: async () => {
+          if (!(await KD.confirm('Verbindung lösen?', 'Dieser PC zeigt danach wieder seine eigenen Decks. Am Haupt-PC solltest du ihn zusätzlich entfernen.', 'Lösen', true))) return;
+          try { await KD.api('POST', '/api/link/remove', {}); location.reload(); } catch (e) { KD.toast(e.message, 'err'); } } }, KD.ico('x', 14), 'Verbindung lösen')));
+      }
+      out.appendChild(KD.switchEl(!!r.enabled, async (v) => { try { paint(await KD.api('POST', '/api/remote', { enabled: v })); } catch (e) { KD.toast(e.message, 'err'); } }, r.link ? 'Tasten dürfen auf diesem PC etwas ausführen' : 'Von anderem PC steuern lassen (Kopplung per PIN)'));
+      if (!r.enabled) { if (r.link) out.appendChild(h('p', { class: 'muted small' }, 'Aus: Tasten, die auf diesem PC laufen sollen, funktionieren nicht.')); return; }
+      if (r.link) return;
+      const pr = r.pairing || {};
+      if ((S.cfg.pcs || []).length && !r.link) out.appendChild(h('p', { class: 'muted small' }, 'Hinweis: Dieser PC ist Haupt-PC (hat gekoppelte PCs) – er kann nicht zusätzlich an einen anderen PC gekoppelt werden.'));
+      const big = h('div', { class: 'pinbox', 'aria-live': 'polite' });
+      const bar = h('i'); const barBox = h('div', { class: 'pinbar' }, bar);
+      let left = pr.left || 0;
+      const draw = () => {
+        KD.clear(big);
+        if (!pr.pin) { big.appendChild(h('span', { class: 'muted' }, 'Zu viele falsche PINs – Kopplung ruht noch ' + Math.max(0, left) + ' s.')); return; }
+        big.appendChild(h('span', { class: 'pin' }, pr.pin.slice(0, 3) + ' ' + pr.pin.slice(3)));
+        big.appendChild(h('span', { class: 'muted small' }, ' noch ' + Math.max(0, left) + ' s'));
+        bar.style.width = Math.max(0, Math.min(100, 100 * left / (pr.life || 45))) + '%';
+      };
+      draw();
+      out.appendChild(KD.field('PIN für den Haupt-PC', h('div', null, big, barBox), 'Am Haupt-PC unter Einstellungen → Mehrere PCs eingeben. Nach drei falschen Eingaben gibt es sofort einen neuen PIN.'));
+      timer = setInterval(async () => {
+        if (!alive()) { clearInterval(timer); return; }
+        left--; draw();
+        if (left <= 0) { try { const r2 = await KD.api('GET', '/api/remote'); if (alive()) paint(r2); } catch (e) { /* weiter */ } }
+      }, 1000);
+      // Notlösung: langer Code
+      if (r.code) {
+        const ta = h('textarea', { rows: 3, readonly: '', spellcheck: 'false', style: 'font-family:monospace;font-size:12px' }, r.code);
+        out.appendChild(h('details', { class: 'small' }, h('summary', null, 'Kopplungscode anzeigen (falls der PIN nicht klappt)'),
+          KD.field('Kopplungscode', ta, 'Wie ein Passwort behandeln: Wer den Code hat, kann im Heimnetz Aktionen auf diesem PC auslösen.'),
+          h('div', { class: 'row' },
+            h('button', { class: 'btn small', type: 'button', onclick: async () => { const ok = await KD.copyText(r.code); KD.toast(ok ? 'Code kopiert' : 'Kopieren nicht möglich', ok ? 'ok' : 'err'); } }, KD.ico('copy', 14), 'Code kopieren'),
+            h('button', { class: 'btn small', type: 'button', onclick: async () => { if (!(await KD.confirm('Neuen Code erzeugen?', 'Gekoppelte PCs können danach nichts mehr auf diesem PC ausführen und müssen neu koppeln.', 'Neu erzeugen', true))) return; try { paint(await KD.api('POST', '/api/remote', { enabled: true, renew: true })); } catch (e) { KD.toast(e.message, 'err'); } } }, KD.ico('refresh', 14), 'Neuen Code erzeugen'))));
+      }
       out.appendChild(h('div', { class: 'note', role: 'note' }, KD.ico('info', 16), h('span', null, 'Windows fragt eventuell nach der Firewall-Freigabe für Kumiki Deck – bitte für private Netzwerke zulassen.')));
     };
     box.appendChild(out);

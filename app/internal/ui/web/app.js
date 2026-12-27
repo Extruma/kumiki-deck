@@ -212,6 +212,12 @@
   };
   function renderBanner() {
     const b = $('#banner'); KD.clear(b);
+    const link = S.status && S.status.link;
+    if (link) {
+      b.appendChild(h('div', { class: 'banner ' + (link.online ? 'info' : 'err'), role: link.online ? 'note' : 'alert' }, KD.ico(link.online ? 'monitor' : 'warn', 18),
+        h('span', { class: 'bmsg' }, link.online ? h('span', null, 'Du bearbeitest die Decks vom Haupt-PC ', h('strong', null, link.name), ' – Änderungen gelten für alle gekoppelten PCs.')
+          : h('span', null, h('strong', null, 'Haupt-PC „' + link.name + '“ nicht erreichbar. '), 'Die Decks liegen dort – ist er an und läuft Kumiki Deck?'))));
+    }
     if (S.status && S.status.firewall === 'blocked' && !S.fwHidden) {
       b.appendChild(h('div', { class: 'banner err fw', role: 'alert' }, KD.ico('warn', 18),
         h('span', { class: 'bmsg' }, h('strong', null, 'Die Windows-Firewall blockiert Kumiki Deck. '), 'Der Kumiki kann diesen PC deshalb nicht erreichen (z. B. weil beim ersten Start „Abbrechen“ gewählt wurde). Mit einem Klick wird die Sperre aufgehoben und der Zugriff aus dem Heimnetz erlaubt.'),
@@ -231,12 +237,58 @@
     }
   }
 
+  /* PC-Namen: 'local' = Haupt-PC (an dem die Kumikis hängen) */
+  KD.pcName = function (id) {
+    const link = S.status && S.status.link;
+    if (!id || id === 'local') return link ? link.name + ' (Haupt-PC)' : 'Dieser PC';
+    const p = (S.cfg.pcs || []).find((x) => x.id === id); const n = p ? p.name : id;
+    return link && link.self === id ? n + ' (dieser PC)' : n;
+  };
+
   /* ---------- Kopfzeile ---------- */
+  /* Kumikis: Haupt-Kumiki (activeProfile) und weitere (je eigenes Profil) */
+  function kumikiList() {
+    const ks = S.cfg.kumikis || [];
+    return [{ id: '', name: ks.length ? 'Haupt-Kumiki' : 'Kumiki', profile: S.cfg.activeProfile }, ...ks.map((k) => ({ id: k.id, name: k.name, profile: k.profile || S.cfg.activeProfile, k }))];
+  }
+  function curKumiki() { const l = kumikiList(); return l.find((k) => k.id === (S.ki || '')) || l[0]; }
+  async function showOnKumiki() {
+    const k = curKumiki(); const id = prof().id;
+    if (!k.id) { KD.mutate(() => { S.cfg.activeProfile = id; }); return; }
+    try {
+      const d = Object.assign({}, k.k, { profile: id, pass: k.k.pass ? KD.MASK : '' });
+      const c = await KD.api('POST', '/api/kumikis', d);
+      S.cfg.kumikis = KD.clone(c.kumikis || []); if (S.saved) { S.saved.kumikis = KD.clone(S.cfg.kumikis); S.savedJson = JSON.stringify(S.saved); }
+      KD.toast('„' + k.name + '“ zeigt jetzt „' + prof().name + '“', 'ok'); renderAll();
+    } catch (e) { KD.toast(e.message, 'err'); }
+  }
+  async function editProfile() {
+    const pr = prof(); const pcs = S.cfg.pcs || [];
+    const nm = h('input', { type: 'text', value: pr.name, maxlength: 40, 'aria-label': 'Name des Profils', 'data-autofocus': '1' });
+    const pc = h('select', { 'aria-label': 'Standard-PC' },
+      h('option', { value: '', selected: !pr.pc }, KD.pcName('local')),
+      ...pcs.map((p) => h('option', { value: p.id, selected: pr.pc === p.id }, KD.pcName(p.id))));
+    const body = h('div', { style: 'display:grid;gap:14px' }, KD.field('Name', nm),
+      pcs.length ? KD.field('Standard-PC', pc, 'Hier laufen die Tasten dieses Profils, bei denen unter „Ausführen auf“ „Standard des Profils“ steht. Jede Taste kann davon abweichen.') : null);
+    const r = await KD.modal({ title: 'Profil „' + pr.name + '“', body, actions: [{ label: 'Abbrechen', value: null }, { label: 'Übernehmen', kind: 'primary', value: 'ok' }] });
+    if (r !== 'ok') return;
+    KD.mutate(() => { const n = nm.value.trim(); if (n) pr.name = n; if (pc.value) pr.pc = pc.value; else delete pr.pc; });
+  }
   function renderProfileBox() {
     const box = $('#profileBox'); KD.clear(box);
+    const kl = kumikiList();
+    if (kl.length > 1) {
+      const ksel = h('select', { id: 'kumSel', 'aria-label': 'Kumiki', title: 'Welcher Kumiki? Zeigt das Deck, das dieser Kumiki gerade anzeigt.', onchange: () => {
+        S.ki = ksel.value; const k = curKumiki(); const i = S.cfg.profiles.findIndex((p) => p.id === k.profile);
+        if (i >= 0) { S.pi = i; S.gi = 0; S.sel = null; } renderAll();
+      } }, kl.map((k) => h('option', { value: k.id, selected: k.id === (S.ki || '') }, k.name)));
+      box.appendChild(h('label', { class: 'plabel vis', for: 'kumSel' }, 'Kumiki'));
+      box.appendChild(ksel);
+    }
+    const shownOn = (id) => kl.filter((k) => k.profile === id).map((k) => k.name);
     const sel = h('select', { id: 'profSel', 'aria-label': 'Profil', onchange: () => { S.pi = +sel.value; S.gi = 0; S.sel = null; renderAll(); } },
-      S.cfg.profiles.map((p, i) => h('option', { value: i, selected: i === S.pi }, p.name + (p.id === S.cfg.activeProfile ? '  ·  aktiv' : ''))));
-    const isActive = prof().id === S.cfg.activeProfile;
+      S.cfg.profiles.map((p, i) => { const on = shownOn(p.id); return h('option', { value: i, selected: i === S.pi }, p.name + (on.length ? '  ·  ' + (kl.length > 1 ? 'auf ' + on.join(', ') : 'aktiv') : '')); }));
+    const kc = curKumiki(); const isActive = prof().id === kc.profile;
     box.appendChild(h('label', { class: 'plabel vis', for: 'profSel' }, 'Profil'));
     box.appendChild(sel);
     const btn = (icon, label, fn, dis) => h('button', { class: 'icon-btn', type: 'button', title: label, 'aria-label': label, onclick: fn, disabled: dis }, KD.ico(icon, 17));
@@ -244,7 +296,7 @@
       const n = await KD.askText('Neues Profil', 'Name des Profils', '', 'z. B. OBS Studio'); if (!n) return;
       KD.mutate(() => { const id = slugId(n); S.cfg.profiles.push({ id, name: n, match: [], pages: [{ id: 'p1', name: 'Seite 1', rows: S.cfg.general && S.cfg.general.portrait ? 4 : 2, cols: S.cfg.general && S.cfg.general.portrait ? 2 : 4, buttons: [] }] }); S.pi = S.cfg.profiles.length - 1; S.gi = 0; S.sel = null; });
     }));
-    box.appendChild(btn('edit', 'Profil umbenennen', async () => { const n = await KD.askText('Profil umbenennen', 'Neuer Name', prof().name); if (n) KD.mutate(() => { prof().name = n; }); }));
+    box.appendChild(btn('edit', 'Profil-Einstellungen (Name, Standard-PC)', editProfile));
     box.appendChild(btn('trash', 'Profil löschen', async () => {
       if (S.cfg.profiles.length < 2) return;
       if (!(await KD.confirm('Profil löschen?', 'Das Profil „' + prof().name + '“ mit allen Seiten und Tasten wird entfernt.', 'Löschen', true))) return;
@@ -252,17 +304,8 @@
     }, S.cfg.profiles.length < 2));
     box.appendChild(h('button', { class: 'btn small ghost' + (prof().match && prof().match.length ? ' is-on' : ''), type: 'button', title: 'Prozess-Zuordnung: Programme, bei denen dieses Profil automatisch aktiv wird' + (prof().match && prof().match.length ? ' (' + prof().match.length + ')' : ''), 'aria-label': 'Prozess-Zuordnung bearbeiten', onclick: editMatch },
       KD.ico('proc', 16), prof().match && prof().match.length ? String(prof().match.length) : null));
-    if ((S.cfg.pcs || []).length) {
-      const pcs = S.cfg.pcs || []; const cur = prof().pc || '';
-      const pn = cur ? ((pcs.find((p) => p.id === cur) || {}).name || cur) : 'Dieser PC';
-      box.appendChild(h('label', { class: 'plabel vis', for: 'profPc', title: 'Standard-PC: Hier laufen alle Tasten dieses Profils, bei denen „Ausführen auf: Standard des Profils“ gewählt ist.' }, 'PC'));
-      box.appendChild(h('select', { id: 'profPc', 'aria-label': 'Standard-PC dieses Profils (aktuell ' + pn + ')', title: 'Standard-PC dieses Profils – Tasten mit „Standard des Profils“ laufen hier',
-        onchange: (e) => KD.mutate(() => { if (e.target.value) prof().pc = e.target.value; else delete prof().pc; }) },
-        h('option', { value: '', selected: !cur }, 'PC: Dieser PC'),
-        ...pcs.map((p) => h('option', { value: p.id, selected: cur === p.id }, 'PC: ' + p.name))));
-    }
     box.appendChild(h('button', { class: 'btn small ghost' + (isActive ? ' is-on' : ''), type: 'button', 'aria-pressed': String(isActive), disabled: isActive,
-      title: isActive ? 'Dieses Profil ist am Gerät aktiv' : 'Dieses Profil am Gerät aktivieren', onclick: () => KD.mutate(() => { S.cfg.activeProfile = prof().id; }) },
+      title: isActive ? 'Dieses Profil zeigt „' + kc.name + '“ gerade' : 'Dieses Profil auf „' + kc.name + '“ anzeigen', onclick: showOnKumiki },
       KD.ico('devplay', 16), h('span', { class: 'vis' }, isActive ? 'Aktiv' : 'Aktivieren')));
   }
   function slugId(name) {
@@ -552,6 +595,18 @@
     put(top + 16 * sv + 2);
     return box;
   }
+  /* Zeigt eine Aktion der Taste auf einen PC, der gerade nicht erreichbar ist? (ID oder '') */
+  function keyDown(b) {
+    const down = (S.status && S.status.pcsDown) || []; if (!down.length) return '';
+    const pr = prof() || {}; const ok = KD.REMOTE_OK || new Set();
+    for (const a of [...(b.tap || []), ...(b.tapAlt || [])]) {
+      if (!ok.has(a.type)) continue;
+      const ids = Array.isArray(a.pcs) && a.pcs.length ? a.pcs : [a.pc || pr.pc || 'local'];
+      const hit = ids.find((id) => id && id !== 'local' && down.includes(id));
+      if (hit) return hit;
+    }
+    return '';
+  }
   function keyEl(b, pg, cw, ch, bud) {
     const full = S.mode === 'full', on = isOn(b), s = b.style, o = b.on || {}, t = S.cfg.theme || {};
     const w = b.colSpan * cw + (b.colSpan - 1) * G.GAP, hh = b.rowSpan * ch + (b.rowSpan - 1) * G.GAP;
@@ -559,7 +614,8 @@
     const lines = ((on && o.label) || s.label || '').split('{br}').concat([(on && o.label2) || s.label2 || '']).map((x) => dynText(x.trim(), b.status || '')).filter((x) => x).slice(0, 4);
     const label = lines.join(' · ');
     const icon = (on && o.icon) || s.icon || '';
-    const bg = (on && o.bg) || s.bg || t.bg || '1E1E24', fg = (on && o.fg) || s.fg || t.fg || 'FFFFFF';
+    const pcDown = keyDown(b);
+    const bg = pcDown ? 'B3261E' : (on && o.bg) || s.bg || t.bg || '1E1E24', fg = (on && o.fg) || s.fg || t.fg || 'FFFFFF';
     const img = full ? (on && o.image) || s.image || '' : '';
     const sym = full || !KD.iconShown(b, on) ? null : deviceSymbol(b, on);
     const dropLab = !full && bud && bud.mode === 'symbol' && !!sym, dropSym = !full && bud && bud.mode === 'label';
@@ -577,6 +633,7 @@
     const sprPx = 16 * Math.max(1, sv);
     const el = h('div', {
       class: 'key' + (b.id === S.sel ? ' selected' : '') + (hasErr ? ' has-err' : ''), role: 'button', tabindex: -1, 'data-id': b.id, 'data-r': b.row, 'data-c': b.col,
+      title: pcDown ? 'Ziel-PC „' + KD.pcName(pcDown) + '“ ist nicht erreichbar' : null,
       'aria-label': 'Taste ' + (label || b.id) + ', Zeile ' + (b.row + 1) + ', Spalte ' + (b.col + 1) + (b.rowSpan * b.colSpan > 1 ? ', ' + b.colSpan + ' mal ' + b.rowSpan + ' Felder' : '') + (b.id === S.sel ? ', ausgewählt' : ''),
       'aria-pressed': String(b.id === S.sel),
       style: { left: G.GX + b.col * (cw + G.GAP) + 'px', top: G.GY + b.row * (ch + G.GAP) + 'px', width: w + 'px', height: hh + 'px', background: '#' + bg, color: '#' + fg, borderRadius: radius, border }
@@ -851,6 +908,8 @@
     catch (e) { S.status = null; if (!S.offline) { S.offline = true; renderBanner(); } renderStatus(); return; }
     const fwNow = S.status.firewall === 'blocked' && !S.fwHidden;
     if ((S.offline === false && $('#banner .banner.err') && !S.err) || fwNow !== !!$('#banner .banner.fw')) renderBanner();
+    const ls = JSON.stringify([S.status.link || null, S.status.pcsDown || []]);
+    if (ls !== S.linkSig) { const first = S.linkSig === undefined; S.linkSig = ls; renderBanner(); if (!first) { renderStage(); KD.renderInspector(); } }
     renderStatus(); updateStatusbar();
     const tEl = $('.sb-t'); if (tEl) { const d = new Date(); tEl.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
     updateHeaderState();

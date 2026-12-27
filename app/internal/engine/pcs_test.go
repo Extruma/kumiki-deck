@@ -108,3 +108,54 @@ func TestRunRemoteStaysLocal(t *testing.T) {
 		t.Fatalf("remote=%v lokal=%v", rm.got(), pf.Calls())
 	}
 }
+
+func TestDownPCButtonRed(t *testing.T) {
+	e, _, _ := setupPCs(t, "pc1") // Standard-PC des Profils: pc1
+	m0 := e.BuildModel(false)
+	var hot int // Tasten mit Aktion, die auf einem anderen PC laufen kann
+	prof := e.store.Current().Profiles[0]
+	for _, b := range prof.Pages[0].Buttons {
+		for _, a := range b.Tap {
+			if config.RemoteOK(a.Type) {
+				hot++
+				break
+			}
+		}
+	}
+	if hot == 0 {
+		t.Skip("Standardprofil ohne PC-fähige Taste")
+	}
+	for _, b := range m0.Pages[0].B {
+		if b.Bg == DownBG {
+			t.Fatal("rot, obwohl alle PCs erreichbar")
+		}
+	}
+	seq := e.Seq()
+	e.SetPCDown(map[string]bool{"pc1": true})
+	if e.Seq() == seq {
+		t.Fatal("kein neues Modell")
+	}
+	red := 0
+	for _, b := range e.BuildModel(false).Pages[0].B {
+		if b.Bg == DownBG {
+			red++
+		}
+	}
+	if red != hot {
+		t.Fatalf("%d rote Tasten, erwartet %d", red, hot)
+	}
+	if got := e.PCDown(); len(got) != 1 || got[0] != "pc1" {
+		t.Fatalf("PCDown %v", got)
+	}
+	seq = e.Seq()
+	e.SetPCDown(map[string]bool{"pc1": true}) // unverändert → kein neues Modell
+	if e.Seq() != seq {
+		t.Fatal("neues Modell ohne Änderung")
+	}
+	e.SetPCDown(map[string]bool{})
+	for _, b := range e.BuildModel(false).Pages[0].B {
+		if b.Bg == DownBG {
+			t.Fatal("noch rot")
+		}
+	}
+}

@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -144,6 +145,56 @@ type Engine struct {
 	song          string          // Spotify: „Künstler - Titel“ ("" = nichts läuft)
 	ex            extras          // Systemwerte, Lautstärke, Timer (extras.go)
 	songTick      int
+	pcDown        map[string]bool // weitere PCs, die gerade nicht erreichbar sind (Tasten rot)
+}
+
+// DownBG ist die Tastenfarbe, wenn ein Ziel-PC der Taste nicht erreichbar ist.
+const DownBG = "B3261E"
+
+// SetPCDown meldet, welche weiteren PCs gerade nicht erreichbar sind. Ändert sich das,
+// bekommt der Kumiki ein neues Modell (betroffene Tasten rot).
+func (e *Engine) SetPCDown(down map[string]bool) {
+	e.mu.Lock()
+	same := len(down) == len(e.pcDown)
+	for k := range down {
+		if !e.pcDown[k] {
+			same = false
+		}
+	}
+	e.pcDown = down
+	e.mu.Unlock()
+	if !same {
+		e.Reload()
+	}
+}
+
+// PCDown liefert die IDs der nicht erreichbaren PCs.
+func (e *Engine) PCDown() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := []string{}
+	for k := range e.pcDown {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// btnDown: Zeigt eine Aktion der Taste auf einen nicht erreichbaren PC?
+func btnDown(down map[string]bool, p *config.Profile, b *config.Button) bool {
+	if len(down) == 0 {
+		return false
+	}
+	for _, list := range [][]config.Action{b.Tap, b.TapAlt} {
+		for _, a := range list {
+			for _, id := range a.Targets(p) {
+				if down[id] {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // New erzeugt die Engine. Start mit Run.

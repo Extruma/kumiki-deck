@@ -579,6 +579,27 @@ func (c *Client) Settings(ctx context.Context) string {
 	return raw
 }
 
+// GrantedHost liefert die Adresse (Host), für die die Freigabe „model“ des Widgets
+// eingetragen ist ("" = keine oder unbekannt).
+func (c *Client) GrantedHost(ctx context.Context) string {
+	var v map[string]any
+	if _, err := c.getJSON(ctx, "/api/widgets/settings?id="+url.QueryEscape(WidgetID), &v); err != nil {
+		return ""
+	}
+	grants, _ := v["grants"].(map[string]any)
+	local, _ := grants["local"].(map[string]any)
+	m, _ := local["model"].(map[string]any)
+	if ok, _ := m["allowed"].(bool); !ok {
+		return ""
+	}
+	o, _ := m["origin"].(string)
+	u, err := url.Parse(o)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
+}
+
 // Reset entfernt Kumiki Deck vom Kumiki: erst alle Sender des Widgets (best effort), dann das
 // Widget selbst mit seinen Einstellungen und Freigaben (POST /api/widgets/remove).
 // Ist das Widget nicht installiert, ist das kein Fehler.

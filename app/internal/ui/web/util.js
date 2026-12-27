@@ -228,6 +228,16 @@
       KD._closeModal = close;
     });
   };
+  /* Einrichtung abgebrochen, weil der Kumiki schon an einem anderen PC hängt */
+  KD.setupConflict = async function (j, again) {
+    if (!j || !j.done || !j.other) return;
+    const body = h('div', null,
+      h('p', { class: 'dlg-text' }, 'Dieser Kumiki ist schon mit dem PC ' + j.other + ' verbunden. Richtest du ihn hier ein, verliert der andere PC die Verbindung.'),
+      h('p', { class: 'dlg-text' }, 'Besser: Diesen PC mit dem anderen koppeln. Dann siehst du hier dieselben Decks, und jede Taste kann auf beiden PCs etwas ausführen.'));
+    const r = await KD.modal({ title: 'Kumiki hängt schon an einem anderen PC', body, actions: [{ label: 'Abbrechen', value: null }, { label: 'Trotzdem hier einrichten', value: 'force' }, { label: 'Mit dem anderen PC koppeln', kind: 'primary', value: 'pair' }] });
+    if (r === 'force') again();
+    else if (r === 'pair' && KD.openSettings) KD.openSettings('pcs');
+  };
   KD.askText = function (title, label, value, placeholder) {
     const inp = h('input', { type: 'text', value: value || '', placeholder: placeholder || '', 'data-autofocus': '1', 'aria-label': label });
     return KD.modal({ title, body: h('label', { class: 'field' }, h('span', { class: 'lbl' }, label), inp),

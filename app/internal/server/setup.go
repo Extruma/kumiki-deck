@@ -31,6 +31,7 @@ type setupJob struct {
 	Done    bool        `json:"done"`
 	OK      bool        `json:"ok"`
 	Steps   []SetupStep `json:"steps"`
+	Other   string      `json:"other,omitempty"` // Kumiki ist schon mit diesem anderen PC verbunden (abgebrochen)
 }
 
 var setup setupJob
@@ -38,7 +39,7 @@ var setup setupJob
 func (j *setupJob) snapshot() setupJob {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	return setupJob{Running: j.Running, Done: j.Done, OK: j.OK, Steps: append([]SetupStep(nil), j.Steps...)}
+	return setupJob{Running: j.Running, Done: j.Done, OK: j.OK, Other: j.Other, Steps: append([]SetupStep(nil), j.Steps...)}
 }
 
 func (j *setupJob) set(i int, state, msg string) {
@@ -60,6 +61,7 @@ func (u *UI) setupStart(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 		Name     string `json:"name"`   // Name des Senders am Kumiki (Standard: Rechnername)
 		Kumiki   string `json:"kumiki"` // ID eines weiteren Kumiki ("" = Haupt-Kumiki)
+		Force    bool   `json:"force"`  // auch wenn der Kumiki schon mit einem anderen PC verbunden ist
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in)
 	in.IP = strings.TrimSpace(in.IP)
@@ -88,7 +90,7 @@ func (u *UI) setupStart(w http.ResponseWriter, r *http.Request) {
 	for i, n := range names {
 		setup.Steps[i] = SetupStep{Name: n, State: "wait"}
 	}
-	setup.Running, setup.Done, setup.OK = true, false, false
+	setup.Running, setup.Done, setup.OK, setup.Other = true, false, false, ""
 	setup.mu.Unlock()
 
 	// IP und (falls neu eingegeben) Passwort merken
@@ -106,11 +108,11 @@ func (u *UI) setupStart(w http.ResponseWriter, r *http.Request) {
 		}
 		return nil
 	})
-	go u.runSetup(in.IP, senderName(in.Name), in.Kumiki)
+	go u.runSetup(in.IP, senderName(in.Name), in.Kumiki, in.Force)
 	writeJSON(w, 202, setup.snapshot())
 }
 
-func (u *UI) runSetup(ip, name, dev string) {
+func (u *UI) runSetup(ip, name, dev string, force bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	if _, err := u.Store.Backup("vor-einrichtung"); err != nil {
@@ -156,6 +158,18 @@ func (u *UI) runSetup(ip, name, dev string) {
 		setup.set(1, "ok", "mit Passwort entsperrt")
 	} else {
 		setup.set(1, "skip", "Geräteseite nicht gesperrt")
+	}
+
+	// Schon mit einem anderen PC verbunden? Dann nicht stillschweigend umhängen
+	// (sonst verliert der andere PC den Kumiki) – lieber diesen PC dort koppeln.
+	if !force && ver != "" {
+		if h := c.GrantedHost(ctx); h != "" && !isOwnHost(h) {
+			setup.mu.Lock()
+			setup.Other = h
+			setup.mu.Unlock()
+			fail(2, errors.New("Dieser Kumiki ist schon mit dem PC "+h+" verbunden. Koppel diesen PC lieber mit dem anderen (Einstellungen → Weitere PCs) – dann siehst du hier dieselben Decks."))
+			return
+		}
 	}
 
 	// 3. Widget installieren (nur wenn nötig)
@@ -307,4 +321,18 @@ func DefaultSenderName() string {
 		h = h[:40]
 	}
 	return h
+}
+
+// isOwnHost: Ist h eine Adresse oder der Name dieses PCs?
+func isOwnHost(h string) bool {
+	if h == "localhost" || h == "127.0.0.1" {
+		return true
+	}
+	for _, a := range LocalIPv4() {
+		if a == h {
+			return true
+		}
+	}
+	name, _ := os.Hostname()
+	return name != "" && strings.EqualFold(name, h)
 }

@@ -44,7 +44,7 @@ import (
 )
 
 // Version der App (per -ldflags "-X main.Version=…" überschreibbar).
-var Version = "0.7.3"
+var Version = "0.8.0"
 
 func main() {
 	if err := run(); err != nil {
@@ -148,7 +148,8 @@ func run() error {
 	pub := &sender.Publisher{Log: log}
 	group := &sender.Group{Log: log} // Sender weiterer Kumikis
 	group.Start(ctx)
-	dev := &server.Device{Store: store, Log: log}
+	pin := &remote.Pin{}
+	dev := &server.Device{Store: store, Log: log, Pin: pin}
 	pcs := &remote.Client{Store: store}
 	eng := engine.New(engine.Options{Store: store, Remote: pcs, Platform: plat, OBS: obsc, HA: hac, Twitch: twc, YouTube: ytc, Log: log,
 		Notifier: fanout{pub, group}, Sprites: sprites, OnRelayed: dev.Seen})
@@ -230,7 +231,7 @@ func run() error {
 	// UI-Server (nur 127.0.0.1)
 	ui := &server.UI{Store: store, Engine: eng, Device: dev, OBS: obsc, HA: hac, Twitch: twc, YouTube: ytc, Platform: plat, Log: log,
 		Fingerprint: fp, Version: Version, ExePath: exe, AssetsDir: filepath.Join(dir, "assets"), Port: cfg.UI.Port,
-		Session: session, Relay: sub, Sender: pub, Senders: group, Sprites: sprites, Update: upd, PCClient: pcs}
+		Session: session, Relay: sub, Sender: pub, Senders: group, Sprites: sprites, Update: upd, PCClient: pcs, Pin: pin}
 	restartExe := exe
 	ui.Restart = func(p string) { restart, restartExe = true, p; cancel(); plat.Quit() }
 	wg.Add(1)
@@ -238,6 +239,9 @@ func run() error {
 	wg.Add(1)
 	go func() { defer wg.Done(); ui.RunFirewallCheck(ctx) }()
 	uiSrv := server.NewUIServer(ui)
+	dev.SetUI(ui)
+	wg.Add(1)
+	go func() { defer wg.Done(); ui.EnsureLinks(ctx) }()
 	uiLn, err := net.Listen("tcp", uiSrv.Addr)
 	uiOK := err == nil
 	if err != nil {
