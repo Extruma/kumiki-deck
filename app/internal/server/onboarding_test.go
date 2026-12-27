@@ -13,7 +13,11 @@ func TestResetAndWelcome(t *testing.T) {
 	e := newEnv(t)
 	h := e.ui.Handler()
 	oldTok := e.store.Current().Device.Token
-	e.store.Update(func(c *config.Config) error { c.Integrations.OBS.Password = "geheim"; c.Profiles[0].Name = "Meins"; return nil })
+	e.store.Update(func(c *config.Config) error {
+		c.Integrations.OBS.Password = "geheim"
+		c.Profiles[0].Name = "Meins"
+		return nil
+	})
 	w := uiReq(t, h, "POST", "/api/reset", strings.NewReader(`{"device":false}`), nil)
 	c := e.store.Current()
 	if w.Code != 200 || !c.General.Welcome || c.Device.Token == oldTok || c.Integrations.OBS.Password != "" || c.Profiles[0].Name == "Meins" {
