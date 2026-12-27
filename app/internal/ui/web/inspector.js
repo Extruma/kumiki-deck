@@ -27,6 +27,7 @@
     page: { cat: 'Navigation', name: 'Seite wechseln', icon: 'next', def: { to: 'next' }, f: [{ k: 'to', t: 'page', l: 'Ziel' }] },
     profile: { cat: 'Navigation', name: 'Profil wechseln', icon: 'folder', def: { to: '' }, f: [{ k: 'to', t: 'profile', l: 'Profil' }] },
     delay: { cat: 'Pause', name: 'Pause', icon: 'timer', def: { ms: 500 }, f: [{ k: 'ms', t: 'num', l: 'Dauer in Millisekunden', min: 0, max: 10000, step: 50 }] },
+    spotify: { cat: 'Medien', name: 'Spotify öffnen oder Play/Pause', icon: 'music', def: {}, f: [] },
     folder: { cat: 'System', name: 'Ordner öffnen', icon: 'folder', def: { path: '' }, f: [{ k: 'path', t: 'folder', l: 'Ordner', ph: 'C:\\Users\\Name\\Documents' }] },
     focus: { cat: 'System', name: 'Fenster nach vorne holen', icon: 'monitor', def: { path: '' }, f: [{ k: 'path', t: 'proc', l: 'Programm', ph: 'z. B. Spotify.exe', src: 'windows' }] },
     volume: { cat: 'Medien', name: 'Lautstärke', icon: 'vol-up', def: { path: '', do: 'up', value: 10 }, f: [{ k: 'path', t: 'proc', l: 'Programm (leer = Gesamtlautstärke)', ph: 'leer = Gesamtlautstärke', src: 'audio' }, { k: 'do', t: 'select', l: 'Aktion', o: [['up', 'Lauter um …'], ['down', 'Leiser um …'], ['set', 'Setzen auf …'], ['mute', 'Stumm umschalten']] }, { k: 'value', t: 'num', l: 'Prozent', min: 0, max: 100, step: 5, u: '%' }] },
@@ -53,6 +54,7 @@
       case 'volume': return (a.path || 'Gesamt') + ' · ' + (a.do === 'mute' ? 'stumm' : (a.do === 'up' ? '+' : a.do === 'down' ? '−' : '') + (a.value || 0) + ' %');
       case 'focus': return a.name || a.path || 'noch leer';
       case 'folder': return a.path || 'noch leer';
+      case 'spotify': return 'öffnen, wenn zu – sonst Play/Pause';
       case 'timer': return a.value ? Math.round(a.value / 60 * 10) / 10 + ' min' : 'Stoppuhr';
       case 'obs.mute': return a.source || 'noch leer';
       case 'page': return a.to; case 'ha.service': return (a.domain || '') + '.' + (a.service || '') + ' ' + (a.entity || '');
@@ -225,7 +227,12 @@
       rng.addEventListener('input', () => { const v = +rng.value; out.textContent = v ? v + ' px/s' : 'aus'; set(() => { if (v) base.scroll = v; else delete base.scroll; }, 'scroll' + b.id); });
       box.appendChild(KD.fieldDiv('Laufschrift', h('div', { class: 'slrow' }, rng, out), 'Passt der Text nicht in die Taste, läuft er mit diesem Tempo durch (in großer Schrift). „aus“ = Text wird verkleinert oder gekürzt.'));
     }
-    if (!base.hideIcon) {
+    if (isOn) {
+      const im = t.iconMode || '';
+      box.appendChild(KD.fieldDiv('Symbol im Zustand „an“', KD.segmented([['', 'Wie normal'], ['show', 'Anzeigen'], ['hide', 'Ausblenden']], im, (v) => set(() => { if (v) t.iconMode = v; else delete t.iconMode; }, null, false), 'Symbol im Zustand an'),
+        'Z. B. bei Spotify: normal mit Symbol, beim Abspielen nur der Titel.'));
+    }
+    if (isOn ? KD.iconShown(b, true) : !base.hideIcon) {
       box.appendChild(KD.fieldDiv('Glyphe', iconGrid(t, isOn), 'Am Gerät: eingebautes 16×16-Symbol. Ein eigenes Bild ersetzt es.'));
       box.appendChild(imageField(t, isOn));
     }
@@ -276,9 +283,12 @@
       }, null, false);
       box.appendChild(KD.fieldDiv('Anzeige', KD.segmented([['one', 'Eine Zeile'], ['two', 'Zwei Zeilen']], two ? 'two' : 'one', (v) => apply(v === 'two', artist), 'Anzeige des Titels'), two ? 'Oben Künstler, unten Titel.' : 'Künstler | Titel in einer Zeile. Zu lang? Dann läuft der Text durch (Tempo unter „Aussehen“ → Laufschrift).'));
       box.appendChild(KD.switchEl(artist, (v) => apply(two, v), 'Künstler anzeigen'));
-      box.appendChild(KD.switchEl(!b.style.hideIcon, (v) => set(() => { if (v) delete b.style.hideIcon; else b.style.hideIcon = true; }, null, false), 'Musiksymbol anzeigen'));
+      box.appendChild(KD.switchEl(!b.style.hideIcon, (v) => set(() => { if (v) delete b.style.hideIcon; else b.style.hideIcon = true; }, null, false), 'Symbol anzeigen, wenn nichts läuft'));
+      box.appendChild(KD.switchEl(KD.iconShown(b, true), (v) => set(() => { b.on = b.on || {}; b.on.iconMode = v ? 'show' : 'hide'; }, null, false), 'Symbol anzeigen, während ein Lied läuft'));
+      const smart = (b.tap || []).length === 1 && b.tap[0].type === 'spotify';
+      if (!smart) box.appendChild(h('button', { type: 'button', class: 'btn ghost', onclick: () => set(() => { b.tap = [{ type: 'spotify' }]; if (!b.style.label || b.style.label === 'Neu') b.style.label = 'Spotify'; if (!b.style.icon && !b.style.image) b.style.icon = 'music'; }, null, false) }, KD.ico('plus', 14), 'Beim Tippen: Spotify öffnen, wenn zu – sonst Play/Pause'));
       box.appendChild(h('div', { class: 'note', role: 'note' }, KD.ico('info', 16), h('span', null, 'Die App liest den laufenden Titel aus der Spotify-App für Windows (alle 2 s). Platzhalter im Label: {artist}, {title}, {song}. ' + (sp && sp.song ? 'Gerade: ' + sp.song : 'Gerade läuft nichts.'))));
-      if (!(b.tap || []).length) box.appendChild(h('button', { type: 'button', class: 'btn ghost', onclick: () => set(() => { b.tap = [{ type: 'media', key: 'playpause' }]; }, null, false) }, KD.ico('plus', 14), 'Beim Tippen Play/Pause'));
+
     }
     if (kind === 'youtube.live') {
       const st = ((S.status && S.status.youtube && S.status.youtube.streams) || {})[arg];

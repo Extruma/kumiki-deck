@@ -216,6 +216,16 @@ type OnStyle struct {
 	BG     string `json:"bg"`
 	FG     string `json:"fg"`
 	Image  string `json:"image"`
+	// Symbol im Zustand „an“: "" = wie normal, "show" = anzeigen, "hide" = ausblenden
+	IconMode string `json:"iconMode,omitempty"`
+}
+
+// IconShown meldet, ob die Taste im Zustand on ein Symbol zeigen soll.
+func (b *Button) IconShown(on bool) bool {
+	if on && b.On.IconMode != "" {
+		return b.On.IconMode == "show"
+	}
+	return !b.Style.HideIcon
 }
 
 // Action ist ein Eintrag in tap/tapAlt. Welche Felder gelten, hängt von Type ab.

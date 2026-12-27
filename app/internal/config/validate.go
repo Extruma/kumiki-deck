@@ -234,6 +234,11 @@ func validateButton(bp string, b *Button, pageIDs, profIDs map[string]bool) erro
 	default:
 		return verr(bp+".style.shape", "Form %q ist unbekannt (rounded, square, circle, pill)", b.Style.Shape)
 	}
+	switch b.On.IconMode {
+	case "", "show", "hide":
+	default:
+		return verr(bp+".on.iconMode", "Symbolmodus %q ist unbekannt (show oder hide)", b.On.IconMode)
+	}
 	switch b.Mode {
 	case "", "normal", "toggle":
 	default:
@@ -302,6 +307,8 @@ func validateAction(path string, a *Action, pageIDs, profIDs map[string]bool) er
 		return need("text", a.Text, "Text")
 	case "launch":
 		return need("path", a.Path, "Programmpfad")
+	case "spotify":
+		return nil
 	case "folder":
 		return need("path", a.Path, "Ordner")
 	case "url":

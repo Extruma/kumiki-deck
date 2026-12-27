@@ -768,3 +768,25 @@ func TestFolderAction(t *testing.T) {
 		t.Fatal("fehlender Ordner ohne Fehler")
 	}
 }
+
+func TestOnIconMode(t *testing.T) {
+	e, _, _, _ := setup(t, func(c *config.Config) {
+		b := &c.Profiles[0].Pages[0].Buttons[0]
+		b.Style.Icon, b.Style.Image, b.Style.HideIcon = "music", "", false
+		b.On = config.OnStyle{Label: "{song}", IconMode: "hide"}
+		b2 := &c.Profiles[0].Pages[0].Buttons[1]
+		b2.Style.Icon, b2.Style.Image, b2.Style.HideIcon = "music", "", true
+		b2.On = config.OnStyle{IconMode: "show"}
+	})
+	m := decode(t, e.Model())
+	b, b2 := m.Pages[0].B[0], m.Pages[0].B[1]
+	if b.I == "" || b.Oi != "-" {
+		t.Fatalf("an ausblenden: i=%q oi=%q", b.I, b.Oi)
+	}
+	if b2.I != "" || b2.Oi == "" || b2.Oi == "-" {
+		t.Fatalf("an anzeigen: i=%q oi=%q", b2.I, b2.Oi)
+	}
+	if err := e.runAction(context.Background(), "standard", config.Action{Type: "spotify"}); err != nil {
+		t.Fatal(err)
+	}
+}

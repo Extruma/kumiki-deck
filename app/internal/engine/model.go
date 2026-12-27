@@ -354,25 +354,27 @@ func (e *Engine) build(withBudget bool, dev string) Model {
 				mb.L, mb.Ol = lines(b.Style.Label, b.Style.Label2), lines(b.On.Label, b.On.Label2)
 				mb.Sp = max(0, min(b.Style.Scroll, 200))
 			}
-			if hide {
-				mp.B = append(mp.B, mb)
-				continue
-			}
-			mb.I = e.iconKey(b.Style.Icon, b.Style.Image, fg, m.Icons)
 			if b.On.BG != "" {
 				mb.Obg = strings.ToUpper(b.On.BG)
 			}
 			if b.On.FG != "" {
 				mb.Ofg = strings.ToUpper(b.On.FG)
 			}
-			// Symbol „an“: eigenes oder geerbtes Symbol in der Farbe „an“; nur wenn es sich
-			// vom normalen Symbol unterscheidet (sonst erbt das Widget).
-			onIcon, onImage := b.On.Icon, b.On.Image
-			if onIcon == "" && onImage == "" {
-				onIcon, onImage = b.Style.Icon, b.Style.Image
+			if !hide {
+				mb.I = e.iconKey(b.Style.Icon, b.Style.Image, fg, m.Icons)
 			}
-			if k := e.iconKey(onIcon, onImage, pick(mb.Ofg, fg), m.Icons); k != mb.I {
-				mb.Oi = k
+			// Symbol „an“: eigenes oder geerbtes Symbol in der Farbe „an“; nur wenn es sich
+			// vom normalen Symbol unterscheidet (sonst erbt das Widget). "-" = kein Symbol.
+			if b.IconShown(true) {
+				onIcon, onImage := b.On.Icon, b.On.Image
+				if onIcon == "" && onImage == "" {
+					onIcon, onImage = b.Style.Icon, b.Style.Image
+				}
+				if k := e.iconKey(onIcon, onImage, pick(mb.Ofg, fg), m.Icons); k != mb.I {
+					mb.Oi = k
+				}
+			} else if mb.I != "" {
+				mb.Oi = "-"
 			}
 			mp.B = append(mp.B, mb)
 		}

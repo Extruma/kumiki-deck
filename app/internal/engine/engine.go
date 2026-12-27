@@ -797,6 +797,17 @@ func (e *Engine) runAction(ctx context.Context, pid string, a config.Action) err
 		return plat(func() error { return e.plat.TypeText(a.Text) })
 	case "launch":
 		return plat(func() error { return e.plat.Launch(a.Path, a.Args) })
+	case "spotify": // Spotify öffnen, wenn es nicht läuft – sonst Play/Pause
+		return plat(func() error {
+			if _, wins, err := e.plat.RunningApps(); err == nil {
+				for _, w := range wins {
+					if strings.EqualFold(w, "Spotify.exe") {
+						return e.plat.MediaKey("playpause")
+					}
+				}
+			}
+			return e.plat.OpenURL("spotify:")
+		})
 	case "folder":
 		return plat(func() error {
 			if st, err := os.Stat(a.Path); err != nil || !st.IsDir() {

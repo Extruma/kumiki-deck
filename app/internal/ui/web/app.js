@@ -400,6 +400,8 @@
   KD.phase2 = phase2;
 
   /* Welches 16×16-Symbol zeigt der Kumiki? Eigenes Bild (PNG/JPG/GIF) vor eingebauter Glyphe; SVG geht am Gerät nicht. */
+  /* Zeigt die Taste im Zustand on ein Symbol? (on.iconMode: "" = wie normal, "show", "hide") */
+  KD.iconShown = function (b, on) { const m = (b.on || {}).iconMode; if (on && m) return m === 'show'; return !b.style.hideIcon; };
   function deviceSymbol(b, on) {
     const s = b.style, o = b.on || {};
     const img = (on && o.image) || (on && o.icon ? '' : s.image) || '';
@@ -411,7 +413,7 @@
   const svgOnly = (b, on) => { const o = b.on || {}; const img = (on && o.image) || (on && o.icon ? '' : b.style.image) || ''; return !!img && KD.isSvg(img); };
   /* Seitenbudget (PROTOCOL.md §3): Statuszeile 1 + je Taste Rechteck + Symbol + Label <= 32 Einträge, <= 4096 Sprite-Pixel. */
   function localBudget(pg) {
-    const t = (pg.buttons || []).map((b) => ({ sym: !b.style.hideIcon && !!deviceSymbol(b, false), lab: b.style.showLabel !== false && !!(b.style.label || '').trim(), l2: Math.max(0, Math.min(4, (b.style.label || '').split('{br}').concat([b.style.label2 || '']).filter((x) => x.trim()).length) - 1) }));
+    const t = (pg.buttons || []).map((b) => ({ sym: (KD.iconShown(b, false) && !!deviceSymbol(b, false)) || (KD.iconShown(b, true) && !!deviceSymbol(b, true)), lab: b.style.showLabel !== false && !!(b.style.label || '').trim(), l2: Math.max(0, Math.min(4, (b.style.label || '').split('{br}').concat([b.style.label2 || '']).filter((x) => x.trim()).length) - 1) }));
     const calc = (dropLab, dropSym) => { let e = 1, px = 0; t.forEach((x) => { const sym = x.sym && !dropSym, lab = x.lab && !(dropLab && x.sym); e += 1 + (sym ? 1 : 0) + (lab ? 1 + x.l2 : 0); if (sym) px += 256; }); return { entries: e, pixels: px }; };
     const ok = (b) => b.entries <= 32 && b.pixels <= 4096;
     const full = calc(false, false); /* wie die App: Zahlen der vollen Darstellung */
@@ -517,7 +519,7 @@
     const icon = (on && o.icon) || s.icon || '';
     const bg = (on && o.bg) || s.bg || t.bg || '1E1E24', fg = (on && o.fg) || s.fg || t.fg || 'FFFFFF';
     const img = full ? (on && o.image) || s.image || '' : '';
-    const sym = full || s.hideIcon ? null : deviceSymbol(b, on);
+    const sym = full || !KD.iconShown(b, on) ? null : deviceSymbol(b, on);
     const dropLab = !full && bud && bud.mode === 'symbol' && !!sym, dropSym = !full && bud && bud.mode === 'label';
     const showLabel = s.showLabel !== false && !!label && !dropLab;
     const shown = label;
@@ -542,7 +544,7 @@
       el.appendChild(deviceInner(w, hh, dropSym ? null : sym, showLabel ? lines : [], (s.scroll | 0), fg));
     } else {
       const inner = h('div', { class: 'key-in' });
-      if (icon && KD.GLYPHS[icon] && !s.hideIcon) inner.appendChild(KD.glyph(icon, gsz, 'kg'));
+      if (icon && KD.GLYPHS[icon] && KD.iconShown(b, on)) inner.appendChild(KD.glyph(icon, gsz, 'kg'));
       if (showLabel) inner.appendChild(h('span', { class: 'kl', style: { fontSize: fs + 'px', fontWeight: s.bold ? '700' : '600', fontFamily: s.font ? KD.cssFont(s.font) : 'system-ui, sans-serif', textShadow: img ? '0 1px 3px rgba(0,0,0,.7)' : 'none' } }, shown));
       el.appendChild(inner);
     }

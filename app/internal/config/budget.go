@@ -38,10 +38,10 @@ func (b *Button) HasIcon() bool {
 		_, ok := sprite.Glyph(icon, "")
 		return ok
 	}
-	if b.Style.HideIcon {
-		return false
+	if b.IconShown(false) && known(b.Style.Icon, b.Style.Image) {
+		return true
 	}
-	return known(b.Style.Icon, b.Style.Image) || known(b.On.Icon, b.On.Image)
+	return b.IconShown(true) && (known(b.On.Icon, b.On.Image) || known(b.Style.Icon, b.Style.Image))
 }
 
 // HasLabel meldet, ob eine Taste (in einem ihrer Zustände) eine Beschriftung zeigt.

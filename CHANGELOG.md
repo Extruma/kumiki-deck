@@ -3,6 +3,15 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.6.10 – 2026-12-27
+
+- **Symbol je Zustand:** Unter *Zustand „an“* lässt sich das Symbol eigens anzeigen oder ausblenden
+  („Wie normal“, „Anzeigen“, „Ausblenden“). Beispiel Spotify: normal Symbol + „Spotify“, beim
+  Abspielen nur der laufende Titel.
+- Spotify-Taste: getrennte Schalter „Symbol anzeigen, wenn nichts läuft“ und „… während ein Lied läuft“.
+- **Neue Aktion „Spotify öffnen oder Play/Pause“:** startet Spotify, wenn es nicht offen ist, sonst
+  Play/Pause.
+
 ## 0.6.9 – 2026-12-27
 
 - **Neue Aktion „Ordner öffnen“:** Pfad eintragen oder mit „Ordner wählen …“ den Windows-Dialog
