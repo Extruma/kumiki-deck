@@ -41,8 +41,12 @@ Schreiben atomar (temp + rename), vorher Backup `config.json.bak`.
 ## Felder
 
 - `pcs`: weitere PCs (höchstens 8), je `{id, name, hosts, port, token, fingerprint}` – angelegt über
-  einen Kopplungscode. In Aktionen wählt `pc` den PC aus (leer = dieser PC); nicht möglich bei
-  `page`, `profile`, `delay`, `timer`, `ha.service`.
+  einen Kopplungscode. In Aktionen wählt `pc` das Ziel: leer = Standard-PC des Profils
+  (`profiles[].pc`), `"local"` = dieser PC, sonst die ID eines gekoppelten PCs. `pcs` (Liste, z. B.
+  `["local","pc1"]`) führt die Aktion auf mehreren PCs gleichzeitig aus und hat Vorrang vor `pc`.
+  Nicht möglich bei `page`, `profile`, `delay`, `timer`, `ha.service` – diese laufen immer hier.
+- `profiles[].pc`: Standard-PC des Profils (leer = dieser PC). Gilt für alle Aktionen ohne eigene
+  Auswahl. So lässt sich z. B. je PC ein Profil anlegen und per Taste (`profile`) umschalten.
 - `remote`: `{enabled, token}` – dieser PC nimmt Aktionen eines anderen PCs an.
 - `kumikis`: weitere Kumikis an diesem PC (höchstens 8), je `{id, name, ip, profile, pass, sender}`.
   `profile` leer = gleiches Profil wie der Haupt-Kumiki. Die Geräte werden an der IP-Adresse erkannt.

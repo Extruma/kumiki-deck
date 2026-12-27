@@ -800,18 +800,51 @@ func (e *Engine) RunRemote(ctx context.Context, a config.Action) error {
 	if !config.RemoteOK(a.Type) {
 		return fmt.Errorf("Aktion %q kann nicht von einem anderen PC ausgelöst werden", a.Type)
 	}
-	a.PC = "" // nie weiterreichen
+	a.PC, a.PCs = config.LocalPC, nil // nie weiterreichen, immer hier
 	e.log.Infof("Aktion %s von einem anderen PC", a.Type)
 	return e.runAction(ctx, "", a)
 }
 
+// runAction führt a auf allen Ziel-PCs aus (Profil-Standard pid, Auswahl an der Aktion).
+// Mehrere Ziele laufen gleichzeitig; gemeldet wird der erste Fehler.
 func (e *Engine) runAction(ctx context.Context, pid string, a config.Action) error {
-	if a.PC != "" {
+	var prof *config.Profile
+	if pid != "" {
+		prof = e.store.Current().Profile(pid)
+	}
+	targets := a.Targets(prof)
+	if len(targets) == 1 {
+		return e.runOn(ctx, pid, targets[0], a)
+	}
+	errs := make(chan error, len(targets))
+	for _, t := range targets {
+		go func(t string) { errs <- e.runOn(ctx, pid, t, a) }(t)
+	}
+	var first error
+	for range targets {
+		if err := <-errs; err != nil {
+			e.log.Errorf("Aktion %s: %v", a.Type, err)
+			if first == nil {
+				first = err
+			}
+		}
+	}
+	return first
+}
+
+// runOn führt a auf dem PC id aus ("" = dieser PC).
+func (e *Engine) runOn(ctx context.Context, pid, id string, a config.Action) error {
+	if id != "" {
 		if e.remote == nil {
 			return errors.New("Aktionen auf anderen PCs sind nicht verfügbar")
 		}
-		return e.remote.Run(ctx, a.PC, a)
+		a.PC, a.PCs = "", nil // Ziel nie an den anderen PC weiterreichen
+		return e.remote.Run(ctx, id, a)
 	}
+	return e.runLocal(ctx, pid, a)
+}
+
+func (e *Engine) runLocal(ctx context.Context, pid string, a config.Action) error {
 	plat := func(f func() error) error { return e.call(ctx, ActionTimeout, f) }
 	switch a.Type {
 	case "hotkey":

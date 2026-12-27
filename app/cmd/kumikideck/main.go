@@ -44,7 +44,7 @@ import (
 )
 
 // Version der App (per -ldflags "-X main.Version=…" überschreibbar).
-var Version = "0.7.2"
+var Version = "0.7.3"
 
 func main() {
 	if err := run(); err != nil {

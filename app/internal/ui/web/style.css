@@ -396,3 +396,6 @@ label.k { cursor: pointer; }
 .faq summary { cursor: pointer; font-weight: 600; }
 .faq details p { margin: 6px 0 0; }
 .dialog:has(.helpc) { width: min(680px, 100%); }
+/* Mehrere PCs an einer Aktion */
+.pc-multi { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+#profileBox #profPc { max-width: 150px; }

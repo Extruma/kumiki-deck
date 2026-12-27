@@ -3,6 +3,19 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.7.3 – 2026-12-27
+
+- **Standard-PC je Profil:** Oben neben dem Profil lässt sich wählen, auf welchem PC die Tasten dieses
+  Profils laufen (z. B. ein Profil „Laptop“ und eines „PC“, umschaltbar per Taste „Profil wechseln“).
+  Tasten mit „Ausführen auf: Standard des Profils“ folgen dieser Wahl; Seiten- und Profilwechsel,
+  Pausen, Timer und Home Assistant laufen immer hier.
+- **Mehrere PCs gleichzeitig:** An jeder Aktion „Ausführen auf → Mehreren PCs gleichzeitig …“ – z. B.
+  dasselbe Programm auf Laptop und PC starten. Die Aktion läuft auf allen gewählten PCs parallel.
+- **Jede Taste einzeln:** Weiterhin lässt sich pro Aktion ein fester PC wählen, z. B. linke Taste
+  Laptop, rechte Taste PC – unabhängig vom Standard des Profils. Neu ist die Auswahl „Diesem PC“,
+  die auch dann hier ausführt, wenn das Profil einen anderen Standard-PC hat.
+- Ein PC lässt sich erst entfernen, wenn ihn kein Profil mehr als Standard nutzt.
+
 ## 0.7.2 – 2026-12-27
 
 - **Fehlerbericht noch strenger:** Neben Passwörtern, Tokens und Schlüsseln fehlen jetzt auch Inhalte,

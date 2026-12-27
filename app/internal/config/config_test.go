@@ -281,3 +281,39 @@ func TestMigrateLabel2(t *testing.T) {
 		t.Fatalf("%+v %+v", b.Style, b.On)
 	}
 }
+
+func TestPCTargetsValidate(t *testing.T) {
+	base := func() *Config {
+		c := Default()
+		c.Device.Token = strings.Repeat("a", 32)
+		c.PCs = []PC{{ID: "pc1", Name: "Laptop", Hosts: []string{"10.0.0.2"}, Port: 8765, Token: "t", Fingerprint: strings.Repeat("A", 95)}}
+		return c
+	}
+	c := base()
+	c.Profiles[0].PC = "pc1"
+	c.Profiles[0].Pages[0].Buttons[0].Tap = []Action{{Type: "hotkey", Keys: "F1", PCs: []string{"local", "pc1"}}}
+	if err := c.Validate(); err != nil {
+		t.Fatalf("gültig erwartet: %v", err)
+	}
+	c = base()
+	c.Profiles[0].PC = "pc9"
+	if err := c.Validate(); err == nil {
+		t.Fatal("unbekannter Profil-PC muss abgelehnt werden")
+	}
+	c = base()
+	c.Profiles[0].Pages[0].Buttons[0].Tap = []Action{{Type: "hotkey", Keys: "F1", PCs: []string{"pc1", "pc1"}}}
+	if err := c.Validate(); err == nil {
+		t.Fatal("doppelter PC muss abgelehnt werden")
+	}
+	c = base()
+	c.Profiles[0].Pages[0].Buttons[0].Tap = []Action{{Type: "page", To: c.Profiles[0].Pages[0].ID, PCs: []string{"pc1"}}}
+	if err := c.Validate(); err == nil {
+		t.Fatal("Navigation auf anderem PC muss abgelehnt werden")
+	}
+	if got := (Action{Type: "hotkey"}).Targets(&Profile{PC: "pc1"}); len(got) != 1 || got[0] != "pc1" {
+		t.Fatalf("Targets = %v", got)
+	}
+	if got := (Action{Type: "page"}).Targets(&Profile{PC: "pc1"}); len(got) != 1 || got[0] != "" {
+		t.Fatalf("Navigation Targets = %v", got)
+	}
+}

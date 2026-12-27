@@ -181,7 +181,10 @@ type Profile struct {
 	ID    string   `json:"id"`
 	Name  string   `json:"name"`
 	Match []string `json:"match"`
-	Pages []Page   `json:"pages"`
+	// PC: Standard-Ziel für Aktionen dieses Profils, die „Standard des Profils“ nutzen
+	// ("" = dieser PC, sonst ID eines gekoppelten PCs).
+	PC    string `json:"pc,omitempty"`
+	Pages []Page `json:"pages"`
 }
 
 // Page ist ein Raster mit Tasten.
@@ -261,14 +264,17 @@ func (b *Button) IconShown(on bool) bool {
 
 // Action ist ein Eintrag in tap/tapAlt. Welche Felder gelten, hängt von Type ab.
 type Action struct {
-	Type    string            `json:"type"`
-	Keys    string            `json:"keys,omitempty"`
-	Text    string            `json:"text,omitempty"`
-	Path    string            `json:"path,omitempty"`
-	Name    string            `json:"name,omitempty"` // Anzeigename einer gewählten App (nur UI)
-	Args    string            `json:"args,omitempty"`
-	URL     string            `json:"url,omitempty"`
-	PC      string            `json:"pc,omitempty"` // ID eines weiteren PCs ("" = dieser PC)
+	Type string `json:"type"`
+	Keys string `json:"keys,omitempty"`
+	Text string `json:"text,omitempty"`
+	Path string `json:"path,omitempty"`
+	Name string `json:"name,omitempty"` // Anzeigename einer gewählten App (nur UI)
+	Args string `json:"args,omitempty"`
+	URL  string `json:"url,omitempty"`
+	// PC: Ziel der Aktion. "" = Standard des Profils, "local" = dieser PC, sonst ID eines gekoppelten PCs.
+	PC string `json:"pc,omitempty"`
+	// PCs: mehrere Ziele gleichzeitig ("local" = dieser PC); hat Vorrang vor PC.
+	PCs     []string          `json:"pcs,omitempty"`
 	Key     string            `json:"key,omitempty"`
 	Scene   string            `json:"scene,omitempty"`
 	Source  string            `json:"source,omitempty"`
@@ -634,4 +640,54 @@ func ScrubURL(raw string) string {
 	}
 	u.Fragment = ""
 	return u.String()
+}
+
+// LocalPC steht in Action.PC/PCs für „dieser PC“.
+const LocalPC = "local"
+
+// Targets liefert die Ziel-PCs einer Aktion ("" = dieser PC), aufgelöst gegen den
+// Profil-Standard prof (nil = keiner). Aktionen, die nicht auf anderen PCs laufen
+// können, laufen immer hier.
+func (a Action) Targets(prof *Profile) []string {
+	norm := func(id string) string {
+		if id == LocalPC {
+			return ""
+		}
+		return id
+	}
+	if !RemoteOK(a.Type) {
+		return []string{""}
+	}
+	if len(a.PCs) > 0 {
+		out := make([]string, 0, len(a.PCs))
+		seen := map[string]bool{}
+		for _, id := range a.PCs {
+			id = norm(id)
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+		return out
+	}
+	if a.PC != "" {
+		return []string{norm(a.PC)}
+	}
+	if prof != nil && prof.PC != "" {
+		return []string{prof.PC}
+	}
+	return []string{""}
+}
+
+// UsesPC meldet, ob die Aktion den PC id ausdrücklich nutzt.
+func (a Action) UsesPC(id string) bool {
+	if a.PC == id {
+		return true
+	}
+	for _, p := range a.PCs {
+		if p == id {
+			return true
+		}
+	}
+	return false
 }

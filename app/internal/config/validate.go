@@ -104,12 +104,20 @@ func (c *Config) Validate() error {
 		}
 		pcIDs[p.ID] = true
 	}
+	pcOK := func(id string) bool { return id == LocalPC || pcIDs[id] }
 	for pi := range c.Profiles {
+		if pc := c.Profiles[pi].PC; pc != "" && !pcIDs[pc] {
+			return verr(fmt.Sprintf("profiles[%d].pc", pi), "Profil „%s“ nutzt als Standard einen PC, den es nicht mehr gibt – bitte einen anderen wählen", c.Profiles[pi].Name)
+		}
 		for gi := range c.Profiles[pi].Pages {
 			for bi, b := range c.Profiles[pi].Pages[gi].Buttons {
 				for _, l := range [][]Action{b.Tap, b.TapAlt} {
 					for _, a := range l {
-						if a.PC != "" && !pcIDs[a.PC] {
+						bad := a.PC != "" && !pcOK(a.PC)
+						for _, id := range a.PCs {
+							bad = bad || !pcOK(id)
+						}
+						if bad {
 							return verr(fmt.Sprintf("profiles[%d].pages[%d].buttons[%d]", pi, gi, bi), "Taste nutzt einen PC, den es nicht mehr gibt – bitte unter „Aktionen“ einen PC wählen")
 						}
 					}
@@ -331,8 +339,23 @@ var remoteOK = map[string]bool{"hotkey": true, "text": true, "launch": true, "ur
 func RemoteOK(t string) bool { return remoteOK[t] }
 
 func validateAction(path string, a *Action, pageIDs, profIDs map[string]bool) error {
-	if a.PC != "" && !remoteOK[a.Type] {
+	if ((a.PC != "" && a.PC != LocalPC) || len(a.PCs) > 0) && !remoteOK[a.Type] {
 		return verr(path+".pc", "Diese Aktion kann nicht auf einem anderen PC laufen")
+	}
+	if len(a.PCs) > 0 {
+		if a.PC != "" {
+			return verr(path+".pc", "Entweder ein PC oder mehrere PCs wählen, nicht beides")
+		}
+		if len(a.PCs) > 9 {
+			return verr(path+".pcs", "Höchstens 9 PCs gleichzeitig")
+		}
+		seen := map[string]bool{}
+		for _, id := range a.PCs {
+			if seen[id] {
+				return verr(path+".pcs", "PC doppelt gewählt")
+			}
+			seen[id] = true
+		}
 	}
 	need := func(field, val, what string) error {
 		if strings.TrimSpace(val) == "" {

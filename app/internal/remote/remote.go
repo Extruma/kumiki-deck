@@ -89,7 +89,7 @@ func (c *Client) Run(ctx context.Context, id string, a config.Action) error {
 	if pc == nil {
 		return fmt.Errorf("PC %q ist nicht mehr gekoppelt", id)
 	}
-	a.PC = ""
+	a.PC, a.PCs = "", nil
 	body, _ := json.Marshal(a)
 	_, err := c.do(ctx, *pc, PathRun, body)
 	if err != nil {

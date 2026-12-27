@@ -252,6 +252,15 @@
     }, S.cfg.profiles.length < 2));
     box.appendChild(h('button', { class: 'btn small ghost' + (prof().match && prof().match.length ? ' is-on' : ''), type: 'button', title: 'Prozess-Zuordnung: Programme, bei denen dieses Profil automatisch aktiv wird' + (prof().match && prof().match.length ? ' (' + prof().match.length + ')' : ''), 'aria-label': 'Prozess-Zuordnung bearbeiten', onclick: editMatch },
       KD.ico('proc', 16), prof().match && prof().match.length ? String(prof().match.length) : null));
+    if ((S.cfg.pcs || []).length) {
+      const pcs = S.cfg.pcs || []; const cur = prof().pc || '';
+      const pn = cur ? ((pcs.find((p) => p.id === cur) || {}).name || cur) : 'Dieser PC';
+      box.appendChild(h('label', { class: 'plabel vis', for: 'profPc', title: 'Standard-PC: Hier laufen alle Tasten dieses Profils, bei denen „Ausführen auf: Standard des Profils“ gewählt ist.' }, 'PC'));
+      box.appendChild(h('select', { id: 'profPc', 'aria-label': 'Standard-PC dieses Profils (aktuell ' + pn + ')', title: 'Standard-PC dieses Profils – Tasten mit „Standard des Profils“ laufen hier',
+        onchange: (e) => KD.mutate(() => { if (e.target.value) prof().pc = e.target.value; else delete prof().pc; }) },
+        h('option', { value: '', selected: !cur }, 'PC: Dieser PC'),
+        ...pcs.map((p) => h('option', { value: p.id, selected: cur === p.id }, 'PC: ' + p.name))));
+    }
     box.appendChild(h('button', { class: 'btn small ghost' + (isActive ? ' is-on' : ''), type: 'button', 'aria-pressed': String(isActive), disabled: isActive,
       title: isActive ? 'Dieses Profil ist am Gerät aktiv' : 'Dieses Profil am Gerät aktivieren', onclick: () => KD.mutate(() => { S.cfg.activeProfile = prof().id; }) },
       KD.ico('devplay', 16), h('span', { class: 'vis' }, isActive ? 'Aktiv' : 'Aktivieren')));

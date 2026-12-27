@@ -464,14 +464,39 @@
     const body = h('div', { class: 'ac-body' });
     if (!d) body.appendChild(h('pre', { class: 'raw' }, JSON.stringify(a, null, 2)));
     else d.f.forEach((f) => { if (!f.when || f.when(a)) body.appendChild(actField(a, f, b, key, i)); });
-    // Ausführen auf: dieser PC oder ein gekoppelter weiterer PC
-    if ((S.cfg.pcs || []).length && REMOTE_OK.has(a.type)) {
-      body.appendChild(KD.field('Ausführen auf', h('select', { onchange: (e) => set(() => { if (e.target.value) a.pc = e.target.value; else delete a.pc; }, null, false) },
-        h('option', { value: '' }, 'Diesem PC'), ...(S.cfg.pcs || []).map((p) => h('option', { value: p.id, selected: a.pc === p.id ? '' : null }, p.name)))));
-    }
+    // Ausführen auf: Standard des Profils, dieser PC, ein gekoppelter PC oder mehrere gleichzeitig
+    if ((S.cfg.pcs || []).length && REMOTE_OK.has(a.type)) body.appendChild(pcPicker(a));
     if (d && !d.f.length) body.appendChild(h('div', { class: 'muted small' }, 'Keine weiteren Angaben nötig.'));
     card.appendChild(body);
     return card;
+  }
+
+  // Name eines Ziels ("local"/"" = dieser PC)
+  function pcName(id) { if (!id || id === 'local') return 'Dieser PC'; const p = (S.cfg.pcs || []).find((x) => x.id === id); return p ? p.name : id; }
+  function pcPicker(a) {
+    const pr = S.cfg.profiles[S.pi] || {};
+    const multi = Array.isArray(a.pcs) && a.pcs.length > 0;
+    const cur = multi ? '__multi' : (a.pc || '');
+    const sel = h('select', { 'aria-label': 'Ausführen auf', onchange: (e) => {
+      const v = e.target.value;
+      KD.mutate(() => {
+        delete a.pc; delete a.pcs;
+        if (v === '__multi') a.pcs = ['local', ...(S.cfg.pcs || []).map((p) => p.id)];
+        else if (v) a.pc = v;
+      });
+    } },
+      h('option', { value: '', selected: cur === '' }, 'Standard des Profils (' + pcName(pr.pc) + ')'),
+      h('option', { value: 'local', selected: cur === 'local' }, 'Diesem PC'),
+      ...(S.cfg.pcs || []).map((p) => h('option', { value: p.id, selected: cur === p.id }, p.name)),
+      h('option', { value: '__multi', selected: cur === '__multi' }, 'Mehreren PCs gleichzeitig …'));
+    if (!multi) return KD.field('Ausführen auf', sel, cur === '' ? 'Folgt dem Standard-PC des Profils (oben neben dem Profil einstellbar).' : null);
+    const all = ['local', ...(S.cfg.pcs || []).map((p) => p.id)];
+    const boxes = h('div', { class: 'pc-multi' }, all.map((id) => KD.switchEl(a.pcs.includes(id), (on) => KD.mutate(() => {
+      const next = all.filter((x) => (x === id ? on : a.pcs.includes(x)));
+      if (!next.length) { KD.toast('Mindestens einen PC auswählen', 'warn'); return; }
+      a.pcs = next;
+    }), pcName(id))));
+    return KD.fieldDiv('Ausführen auf', h('div', null, sel, boxes), 'Läuft auf allen gewählten PCs gleichzeitig – z. B. dasselbe Programm überall starten. Bei „Programm starten“ muss der Pfad auf jedem PC gleich sein.');
   }
 
   function actField(a, f, b, key, i) {

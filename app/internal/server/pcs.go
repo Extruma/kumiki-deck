@@ -125,17 +125,23 @@ func (u *UI) pcRemove(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in)
 	c, err := u.Store.Update(func(c *config.Config) error {
-		used := 0
+		used, profs := 0, []string{}
 		for _, p := range c.Profiles {
+			if p.PC == in.ID {
+				profs = append(profs, "„"+p.Name+"“")
+			}
 			for _, g := range p.Pages {
 				for _, b := range g.Buttons {
 					for _, a := range append(append([]config.Action{}, b.Tap...), b.TapAlt...) {
-						if a.PC == in.ID {
+						if a.UsesPC(in.ID) {
 							used++
 						}
 					}
 				}
 			}
+		}
+		if len(profs) > 0 {
+			return errors.New("Dieser PC ist Standard-PC von Profil " + strings.Join(profs, ", ") + " – dort zuerst einen anderen Standard-PC wählen und speichern.")
 		}
 		if used > 0 {
 			return errors.New("Dieser PC wird noch von " + strconv.Itoa(used) + " Aktion(en) genutzt – dort zuerst „Ausführen auf“ ändern und speichern.")
