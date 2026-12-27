@@ -437,6 +437,17 @@
 
   /* ----- Log ----- */
   async function logView(box, getT, setT) {
+    // Befehle ohne Fenster (Aktion „Befehl ausführen“ mit „Fenster verbergen“)
+    const bgBox = h('div', { role: 'status' });
+    const paintBg = (list) => {
+      KD.clear(bgBox); if (!list.length) return;
+      bgBox.appendChild(h('h3', { class: 'stitle' }, 'Befehle im Hintergrund'));
+      list.forEach((x) => bgBox.appendChild(h('div', { class: 'note warn' }, KD.ico('warn', 16),
+        h('span', { style: 'flex:1;min-width:0;word-break:break-all' }, h('code', null, x.cmd), h('br'), h('span', { class: 'muted small' }, 'läuft seit ' + new Date(x.since).toLocaleTimeString('de-DE') + ', wird spätestens um ' + new Date(x.until).toLocaleTimeString('de-DE') + ' beendet')),
+        h('button', { class: 'btn small danger', type: 'button', onclick: async (e) => { e.currentTarget.disabled = true; try { const r = await KD.api('POST', '/api/background/stop', { cmd: x.cmd }); paintBg(r.background || []); KD.toast('Befehl beendet', 'ok'); } catch (err) { KD.toast(err.message, 'err'); } } }, 'Beenden'))));
+    };
+    paintBg((S.status && S.status.background) || []);
+    box.appendChild(bgBox);
     box.appendChild(h('div', { class: 'tab-head' }, h('h3', { class: 'stitle' }, 'Protokoll (letzte 200 Zeilen)')));
     const pre = h('pre', { class: 'log', tabindex: 0, 'aria-label': 'Protokoll' }, 'Lade …');
     let lines = [];
@@ -451,6 +462,6 @@
       h('button', { class: 'btn primary', type: 'button', onclick: async () => { try { await KD.download('/api/report', 'kumikideck-fehlerbericht.txt'); KD.toast('Fehlerbericht gespeichert – jetzt an die E-Mail anhängen', 'ok'); } catch (e) { KD.toast('Fehlerbericht fehlgeschlagen: ' + e.message, 'err'); } } }, KD.ico('download', 15), 'Fehlerbericht herunterladen'),
       h('a', { class: 'btn', href: mail }, KD.ico('link', 15), 'E-Mail an kumiki-deck@extruma.de')));
     await load(); pre.scrollTop = pre.scrollHeight;
-    setT(setInterval(() => { if (!document.body.contains(pre)) return; load(); }, 3000));
+    setT(setInterval(() => { if (!document.body.contains(pre)) return; load(); paintBg((S.status && S.status.background) || []); }, 3000));
   }
 })();

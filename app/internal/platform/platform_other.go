@@ -103,12 +103,15 @@ func (p *otherPlatform) OpenURL(url string) error {
 	return ErrUnsupported
 }
 
-func (p *otherPlatform) RunCommand(cmd string, hidden, keep bool) error {
+func (p *otherPlatform) RunCommand(cmd string, o RunOpts) error {
 	if strings.TrimSpace(cmd) == "" {
 		return errors.New("kein Befehl angegeben")
 	}
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		return ErrUnsupported
+	}
+	if o.Hidden {
+		return startBackground(cmd, exec.Command("sh", "-c", cmd), o.Limit, func(c *exec.Cmd) { _ = c.Process.Kill() })
 	}
 	return start(exec.Command("sh", "-c", cmd))
 }

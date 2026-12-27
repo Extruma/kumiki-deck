@@ -148,6 +148,22 @@ func (u *UI) appIcon(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]string{"image": u.iconAsset(in.Path, 0)})
 }
 
+// backgroundStop: POST /api/background/stop {cmd} → Befehl ohne Fenster beenden ("" = alle).
+func (u *UI) backgroundStop(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Cmd string `json:"cmd"`
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&in)
+	if !platform.StopBackground(in.Cmd) {
+		writeErr(w, http.StatusNotFound, "Dieser Befehl läuft nicht mehr.")
+		return
+	}
+	if u.Log != nil {
+		u.Log.Infof("Befehl ohne Fenster beendet: %s", in.Cmd)
+	}
+	writeJSON(w, 200, map[string]any{"background": platform.Background()})
+}
+
 var pickMu sync.Mutex
 
 // pickFolder: POST /api/pickfolder {start} → {path} über den Windows-Dialog ("" = abgebrochen).

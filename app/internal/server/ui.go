@@ -156,6 +156,7 @@ func (u *UI) Handler() http.Handler {
 	m.HandleFunc("POST /api/drop", u.drop)
 	m.HandleFunc("POST /api/appicon", u.appIcon)
 	m.HandleFunc("POST /api/pickfolder", u.pickFolder)
+	m.HandleFunc("POST /api/background/stop", u.backgroundStop)
 	m.HandleFunc("GET /assets/{id}", u.asset)
 	m.HandleFunc("GET /api/obs/scenes", u.obsScenes)
 	m.HandleFunc("GET /api/obs/sources", u.obsSources)
@@ -348,6 +349,7 @@ func (u *UI) status(w http.ResponseWriter, r *http.Request) {
 		"relay":         relaySt,
 		"sender":        senderSt,
 		"warnings":      warnings,
+		"background":    platform.Background(),
 	})
 }
 

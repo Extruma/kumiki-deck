@@ -12,7 +12,7 @@
     hotkey: { cat: 'System', name: 'Tastenkombination', icon: 'key', def: { keys: '' }, f: [{ k: 'keys', t: 'hotkey' }] },
     text: { cat: 'System', name: 'Text eintippen', icon: 'text', def: { text: '' }, f: [{ k: 'text', t: 'area', l: 'Text', ph: 'Wird Zeichen für Zeichen getippt' }] },
     launch: { cat: 'System', name: 'Programm starten', icon: 'app', def: { path: '', args: '' }, f: [{ k: 'path', t: 'app', l: 'Programm, App oder Datei', ph: 'C:\\Programme\\App\\app.exe' }, { k: 'args', t: 'text', l: 'Argumente (optional)' }] },
-    run: { cat: 'System', name: 'Befehl ausführen', icon: 'app', def: { cmd: '', hidden: true }, f: [{ k: 'cmd', t: 'text', l: 'Befehl', ph: 'z. B. shutdown /s /t 60' }, { k: 'hidden', t: 'bool', l: 'Fenster verbergen' }, { k: 'keep', t: 'bool', l: 'Fenster offen lassen (z. B. für Server oder Ausgaben)' }] },
+    run: { cat: 'System', name: 'Befehl ausführen', icon: 'app', def: { cmd: '', hidden: true }, f: [{ k: 'cmd', t: 'text', l: 'Befehl', ph: 'z. B. shutdown /s /t 60' }, { k: 'hidden', t: 'bool', l: 'Fenster verbergen' }, { k: 'keep', t: 'bool', l: 'Fenster offen lassen (z. B. für Server oder Ausgaben)' }, { k: 'value', t: 'num', l: 'Ohne Fenster höchstens laufen lassen (0 = 5 Minuten)', min: 0, max: 1440, step: 1, u: 'Minuten', when: (a) => a.hidden && !a.keep }] },
     media: { cat: 'Medien', name: 'Medientaste', icon: 'play', def: { key: 'playpause' }, f: [{ k: 'key', t: 'select', l: 'Taste', o: MEDIA }] },
     'mic.toggle': { cat: 'Mikrofon', name: 'Mikrofon umschalten', icon: 'mic', def: {}, f: [] },
     'mic.mute': { cat: 'Mikrofon', name: 'Mikrofon stummschalten', icon: 'mic-off', def: {}, f: [] },
@@ -462,7 +462,7 @@
         h('button', { class: 'icon-btn sm danger-t', type: 'button', title: 'Entfernen', 'aria-label': 'Aktion ' + (i + 1) + ' entfernen', onclick: () => KD.mutate(() => { list.splice(i, 1); }) }, KD.ico('trash', 15)))));
     const body = h('div', { class: 'ac-body' });
     if (!d) body.appendChild(h('pre', { class: 'raw' }, JSON.stringify(a, null, 2)));
-    else d.f.forEach((f) => body.appendChild(actField(a, f, b, key, i)));
+    else d.f.forEach((f) => { if (!f.when || f.when(a)) body.appendChild(actField(a, f, b, key, i)); });
     if (d && !d.f.length) body.appendChild(h('div', { class: 'muted small' }, 'Keine weiteren Angaben nötig.'));
     card.appendChild(body);
     return card;

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -143,15 +144,15 @@ func (w *winPlatform) OpenURL(raw string) error {
 
 // RunCommand starts the command via cmd /C (keep: cmd /K, window stays open) and does
 // not wait for it to finish (fire and forget); the exit code is therefore not reported.
-func (w *winPlatform) RunCommand(command string, hidden, keep bool) error {
+func (w *winPlatform) RunCommand(command string, o RunOpts) error {
 	if strings.TrimSpace(command) == "" {
 		return errors.New("kein Befehl angegeben")
 	}
 	c := exec.Command("cmd")
 	// /S: strip exactly the outer quotes, so inner quotes survive unchanged
 	// (Go's default argument escaping is not understood by cmd.exe).
-	sw := "/C"
-	if keep {
+	sw, hidden := "/C", o.Hidden
+	if o.Keep {
 		sw, hidden = "/K", false
 	}
 	attr := &syscall.SysProcAttr{CmdLine: `cmd.exe /S ` + sw + ` "` + command + `"`}
@@ -162,6 +163,15 @@ func (w *winPlatform) RunCommand(command string, hidden, keep bool) error {
 		attr.CreationFlags = createNewConsole
 	}
 	c.SysProcAttr = attr
+	if hidden { // unsichtbar: überwachen, nicht doppelt, Höchstlaufzeit, Prozessbaum beenden
+		if err := startBackground(command, c, o.Limit, killTree); err != nil {
+			if errors.Is(err, errRunning) {
+				return err
+			}
+			return fmt.Errorf("Befehl konnte nicht gestartet werden: %w", err)
+		}
+		return nil
+	}
 	if err := c.Start(); err != nil {
 		return fmt.Errorf("Befehl konnte nicht gestartet werden: %w", err)
 	}
@@ -215,4 +225,16 @@ func (w *winPlatform) SingleInstance(name string) (bool, error) {
 	w.mutex = syscall.Handle(r1) // intentionally never closed
 	w.mu.Unlock()
 	return true, nil
+}
+
+// killTree beendet einen Prozess samt Kindprozessen (cmd.exe startet z. B. python.exe).
+func killTree(c *exec.Cmd) {
+	if c.Process == nil {
+		return
+	}
+	k := exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(c.Process.Pid))
+	k.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
+	if k.Run() != nil {
+		_ = c.Process.Kill()
+	}
 }

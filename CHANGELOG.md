@@ -3,6 +3,16 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.6.12 – 2026-12-27
+
+- **Schutz für Befehle ohne Fenster** („Befehl ausführen“ mit „Fenster verbergen“):
+  - derselbe Befehl startet nicht doppelt, solange er noch läuft,
+  - er wird nach einer Höchstlaufzeit samt Unterprozessen beendet (Standard 5 Minuten, an der Taste
+    einstellbar bis 24 Stunden) – mit Eintrag im Protokoll,
+  - beim Beenden der App werden laufende Befehle mit beendet,
+  - oben erscheint „Hintergrund: 1 Befehl läuft“; unter *Protokoll & Fehlerbericht* lässt er sich
+    mit einem Klick beenden.
+
 ## 0.6.11 – 2026-12-27
 
 - **„Befehl ausführen“: neuer Schalter „Fenster offen lassen“** – startet den Befehl mit `cmd /K`, das

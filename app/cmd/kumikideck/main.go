@@ -43,7 +43,7 @@ import (
 )
 
 // Version der App (per -ldflags "-X main.Version=…" überschreibbar).
-var Version = "0.6.11"
+var Version = "0.6.12"
 
 func main() {
 	if err := run(); err != nil {
@@ -80,6 +80,9 @@ func run() error {
 		fmt.Fprintln(os.Stderr, "Log-Datei nicht beschreibbar:", err)
 	}
 	defer log.Close()
+	platform.OnBackgroundKill = func(cmd string, d time.Duration) {
+		log.Errorf("Befehl ohne Fenster nach %v automatisch beendet (Höchstlaufzeit, einstellbar an der Taste): %s", d, cmd)
+	}
 	if *noTray {
 		log.SetEcho(os.Stderr)
 	}
@@ -286,6 +289,7 @@ func run() error {
 	}
 
 	log.Infof("Kumiki Deck wird beendet")
+	platform.StopBackground("") // unsichtbare Befehle nicht weiterlaufen lassen
 	cancel()
 	sctx, scancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer scancel()

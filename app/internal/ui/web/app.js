@@ -273,6 +273,13 @@
     pu.setAttribute('role', 'button'); pu.tabIndex = 0; pu.style.cursor = 'pointer';
     pu.onclick = () => KD.openSettings('widget'); pu.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); KD.openSettings('widget'); } };
     box.appendChild(pu);
+    const bgr = st.background || [];
+    if (bgr.length) {
+      const pb = pill('Hintergrund', 'bad', bgr.length === 1 ? '1 Befehl läuft' : bgr.length + ' Befehle laufen', bgr.map((x) => x.cmd).join('\n') + ' – klicken zum Beenden');
+      pb.setAttribute('role', 'button'); pb.tabIndex = 0; pb.style.cursor = 'pointer';
+      pb.onclick = () => KD.openSettings('log'); pb.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); KD.openSettings('log'); } };
+      box.appendChild(pb);
+    }
   }
   KD.renderStatus = renderStatus;
   function updateHeaderState() {

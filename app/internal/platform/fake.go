@@ -80,8 +80,8 @@ func (f *Fake) Launch(path, args string) error { return f.rec("Launch %s %s", pa
 func (f *Fake) OpenURL(url string) error { return f.rec("OpenURL %s", url) }
 
 // RunCommand protokolliert.
-func (f *Fake) RunCommand(cmd string, hidden, keep bool) error {
-	return f.rec("RunCommand %s hidden=%v", cmd, hidden)
+func (f *Fake) RunCommand(cmd string, o RunOpts) error {
+	return f.rec("RunCommand %s hidden=%v", cmd, o.Hidden)
 }
 
 // MicMuted liefert den simulierten Zustand.

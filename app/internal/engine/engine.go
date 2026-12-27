@@ -820,7 +820,9 @@ func (e *Engine) runAction(ctx context.Context, pid string, a config.Action) err
 	case "media":
 		return plat(func() error { return e.plat.MediaKey(a.Key) })
 	case "run":
-		return plat(func() error { return e.plat.RunCommand(a.Cmd, a.Hidden && !a.Keep, a.Keep) })
+		return plat(func() error {
+			return e.plat.RunCommand(a.Cmd, platform.RunOpts{Hidden: a.Hidden && !a.Keep, Keep: a.Keep, Limit: time.Duration(a.Value) * time.Minute})
+		})
 	case "mic.toggle", "mic.mute", "mic.unmute":
 		var target bool
 		err := plat(func() error {
