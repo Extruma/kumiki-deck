@@ -58,6 +58,7 @@ func checkColor(path, s string, allowEmpty bool) error {
 
 // Validate prüft die Konfiguration. Der erste Fehler wird zurückgegeben.
 var kumikiIDRe = regexp.MustCompile(`^k[0-9]{1,2}$`)
+var pcIDRe = regexp.MustCompile(`^pc[0-9]{1,2}$`)
 
 func (c *Config) Validate() error {
 	if c.Version != 1 { // 0.2 ändert das Format nur additiv (relay, sender) → weiter Version 1
@@ -88,6 +89,33 @@ func (c *Config) Validate() error {
 			return verr(f+".ip", "Ungültige oder doppelte IP-Adresse %q", k.IP)
 		}
 		kids[k.ID], kips[k.IP] = true, true
+	}
+	if len(c.PCs) > 8 {
+		return verr("pcs", "Höchstens 8 weitere PCs")
+	}
+	pcIDs := map[string]bool{}
+	for i, p := range c.PCs {
+		f := fmt.Sprintf("pcs[%d]", i)
+		if !pcIDRe.MatchString(p.ID) || pcIDs[p.ID] {
+			return verr(f+".id", "Ungültige oder doppelte ID %q", p.ID)
+		}
+		if len(p.Hosts) == 0 || p.Port < 1 || p.Port > 65535 || len(p.Fingerprint) != 95 {
+			return verr(f, "PC %q ist unvollständig – bitte neu koppeln", p.Name)
+		}
+		pcIDs[p.ID] = true
+	}
+	for pi := range c.Profiles {
+		for gi := range c.Profiles[pi].Pages {
+			for bi, b := range c.Profiles[pi].Pages[gi].Buttons {
+				for _, l := range [][]Action{b.Tap, b.TapAlt} {
+					for _, a := range l {
+						if a.PC != "" && !pcIDs[a.PC] {
+							return verr(fmt.Sprintf("profiles[%d].pages[%d].buttons[%d]", pi, gi, bi), "Taste nutzt einen PC, den es nicht mehr gibt – bitte unter „Aktionen“ einen PC wählen")
+						}
+					}
+				}
+			}
+		}
 	}
 	if strings.ContainsAny(c.Device.Token, " \t\r\n&?#") {
 		return verr("device.token", "Token enthält unzulässige Zeichen")
@@ -293,7 +321,19 @@ func oneOf(s string, list ...string) bool {
 	return false
 }
 
+// remoteOK sind Aktionen, die auf einem anderen PC laufen dürfen (keine Navigation/Pause).
+var remoteOK = map[string]bool{"hotkey": true, "text": true, "launch": true, "url": true, "media": true,
+	"mic.toggle": true, "mic.mute": true, "mic.unmute": true, "volume": true, "focus": true, "folder": true,
+	"spotify": true, "run": true, "obs.scene": true, "obs.stream": true, "obs.record": true, "obs.source": true,
+	"obs.replay": true, "obs.vcam": true, "obs.studio": true, "obs.mute": true, "http": true}
+
+// RemoteOK meldet, ob ein Aktionstyp auf einem anderen PC ausgeführt werden kann.
+func RemoteOK(t string) bool { return remoteOK[t] }
+
 func validateAction(path string, a *Action, pageIDs, profIDs map[string]bool) error {
+	if a.PC != "" && !remoteOK[a.Type] {
+		return verr(path+".pc", "Diese Aktion kann nicht auf einem anderen PC laufen")
+	}
 	need := func(field, val, what string) error {
 		if strings.TrimSpace(val) == "" {
 			return verr(path+"."+field, "%s fehlt", what)

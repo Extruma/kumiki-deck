@@ -190,8 +190,21 @@
     }
   }
   KD.save = save;
+  KD.fixFirewall = async function (btn) {
+    if (btn) btn.disabled = true;
+    KD.toast('Windows fragt gleich nach Administratorrechten – bitte mit „Ja“ bestätigen.');
+    try { const r = await KD.api('POST', '/api/firewall/fix', {}); if (S.status) S.status.firewall = r.firewall; KD.toast(r.firewall === 'ok' ? 'Firewall-Freigabe eingerichtet – der Kumiki kann den PC jetzt erreichen.' : 'Freigabe eingerichtet.', 'ok'); renderBanner(); }
+    catch (e) { KD.toast(e.message, 'err'); }
+    if (btn) btn.disabled = false;
+  };
   function renderBanner() {
     const b = $('#banner'); KD.clear(b);
+    if (S.status && S.status.firewall === 'blocked' && !S.fwHidden) {
+      b.appendChild(h('div', { class: 'banner err fw', role: 'alert' }, KD.ico('warn', 18),
+        h('span', { class: 'bmsg' }, h('strong', null, 'Die Windows-Firewall blockiert Kumiki Deck. '), 'Der Kumiki kann diesen PC deshalb nicht erreichen (z. B. weil beim ersten Start „Abbrechen“ gewählt wurde). Mit einem Klick wird die Sperre aufgehoben und der Zugriff aus dem Heimnetz erlaubt.'),
+        h('button', { class: 'btn small primary', type: 'button', onclick: (e) => KD.fixFirewall(e.currentTarget) }, 'Jetzt zulassen'),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Hinweis schließen', onclick: () => { S.fwHidden = true; renderBanner(); } }, KD.ico('x', 16))));
+    }
     if (S.offline) {
       b.appendChild(h('div', { class: 'banner err', role: 'alert' }, KD.ico('warn', 18), h('span', null, 'Keine Verbindung zur App. Deine Änderungen bleiben hier erhalten, gespeichert wird erst, wenn die App wieder läuft.')));
     }
@@ -814,7 +827,8 @@
   async function pollStatus() {
     try { S.status = await KD.api('GET', '/api/status'); S.offline = false; const oc = !!(S.status.obs && S.status.obs.connected); if (oc && !S.obsWas) { S.sources = {}; KD.reloadLists(); } S.obsWas = oc; }
     catch (e) { S.status = null; if (!S.offline) { S.offline = true; renderBanner(); } renderStatus(); return; }
-    if (S.offline === false && $('#banner .banner.err') && !S.err) renderBanner();
+    const fwNow = S.status.firewall === 'blocked' && !S.fwHidden;
+    if ((S.offline === false && $('#banner .banner.err') && !S.err) || fwNow !== !!$('#banner .banner.fw')) renderBanner();
     renderStatus(); updateStatusbar();
     const tEl = $('.sb-t'); if (tEl) { const d = new Date(); tEl.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
     updateHeaderState();

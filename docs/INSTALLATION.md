@@ -62,7 +62,9 @@ Ein Klick öffnet **Einstellungen → Updates**:
   installiert **Widget aktualisieren** es und richtet Sender und Freigaben automatisch neu ein (die
   Kumiki-Firmware setzt beides bei jedem Widget-Update zurück). Reihenfolge also: erst App, dann Widget.
 
-Vor jedem App-Update sichert die App die Konfiguration automatisch (siehe unten). Installation und
+Vor jedem App-Update sichert die App die Konfiguration automatisch (siehe unten). Die neue Fassung
+wird als `kumikideck.exe` im Ordner der bisherigen EXE gespeichert; heruntergeladene ältere
+`kumikideck-<Version>.exe` in diesem Ordner löscht die App beim nächsten Start. Installation und
 Updates über winget: [WINGET.md](WINGET.md).
 
 ## Mehrere Kumikis an einem PC
@@ -73,6 +75,26 @@ Name, IP-Adresse, Profil (oder „wie Haupt-Kumiki“) und ggf. das Passwort der
 trägt die Freigaben ein. Jeder Kumiki blättert unabhängig; Tastendrücke führen die Tasten seines
 Profils aus. Die App erkennt die Geräte an ihrer IP-Adresse – am besten im Router eine feste IP
 für jeden Kumiki vergeben.
+
+## Mehrere PCs mit einem Kumiki
+
+Der Kumiki bleibt mit einem PC verbunden (Haupt-PC). Einzelne Aktionen können auf einem zweiten PC
+laufen, z. B. dem Laptop daneben:
+
+1. Auf dem zweiten PC Kumiki Deck starten: *Einstellungen → Mehrere PCs → „Dieser PC darf gesteuert
+   werden“* einschalten und den Code kopieren (z. B. per Chat an dich selbst).
+2. Auf dem Haupt-PC unter *Mehrere PCs* den Code einfügen → **PC hinzufügen** (die Verbindung wird getestet).
+3. An einer Taste unter *Aktionen* bei **Ausführen auf** den zweiten PC wählen und speichern.
+
+Beide PCs müssen an sein und Kumiki Deck laufen haben. Auf dem zweiten PC muss die Windows-Firewall den
+Zugriff erlauben (siehe unten).
+
+## Windows-Firewall
+
+Beim ersten Start fragt Windows, ob Kumiki Deck im Netzwerk erreichbar sein darf. Wurde das abgelehnt,
+blockiert die Firewall den Kumiki – die App zeigt dann oben „Die Windows-Firewall blockiert Kumiki Deck“.
+**Jetzt zulassen** (oder *Kumiki koppeln → Windows-Firewall → Freigabe einrichten*) entfernt die Sperre und
+erlaubt den Zugriff nur aus dem eigenen Netz; Windows fragt dafür nach Administratorrechten.
 
 ## Sicherungen und Fehlerbericht
 

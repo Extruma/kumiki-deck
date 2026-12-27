@@ -92,6 +92,12 @@ type Options struct {
 	Sprites   *sprite.Cache // eigene Bilder; nil = nur Glyphen
 	Now       func() time.Time
 	OnRelayed func() // nach jedem gültigen Relais-Tastendruck (Gerät gilt als verbunden)
+	Remote    Remote // Aktionen auf anderen PCs; nil = nicht möglich
+}
+
+// Remote führt eine Aktion auf einem anderen PC aus.
+type Remote interface {
+	Run(ctx context.Context, pcID string, a config.Action) error
 }
 
 // Engine ist die Aktions-Engine.
@@ -105,6 +111,7 @@ type Engine struct {
 	log       *logx.Logger
 	notifier  Notifier
 	sprites   *sprite.Cache
+	remote    Remote
 	now       func() time.Time
 	http      *http.Client
 	onRelayed func()
@@ -153,7 +160,7 @@ func New(o Options) *Engine {
 	ctx, cancel := context.WithCancel(context.Background())
 	e := &Engine{
 		store: o.Store, plat: o.Platform, obs: o.OBS, ha: o.HA, twitch: o.Twitch, youtube: o.YouTube, log: o.Log, notifier: o.Notifier,
-		sprites: o.Sprites, now: o.Now, onRelayed: o.OnRelayed,
+		sprites: o.Sprites, remote: o.Remote, now: o.Now, onRelayed: o.OnRelayed,
 		http:   &http.Client{Timeout: 5 * time.Second},
 		ctx:    ctx,
 		cancel: cancel,
@@ -788,7 +795,23 @@ type UnknownActionError struct{ Type string }
 
 func (u *UnknownActionError) Error() string { return fmt.Sprintf("unbekannter Aktionstyp %q", u.Type) }
 
+// RunRemote führt eine von einem anderen PC gesendete Aktion auf diesem PC aus.
+func (e *Engine) RunRemote(ctx context.Context, a config.Action) error {
+	if !config.RemoteOK(a.Type) {
+		return fmt.Errorf("Aktion %q kann nicht von einem anderen PC ausgelöst werden", a.Type)
+	}
+	a.PC = "" // nie weiterreichen
+	e.log.Infof("Aktion %s von einem anderen PC", a.Type)
+	return e.runAction(ctx, "", a)
+}
+
 func (e *Engine) runAction(ctx context.Context, pid string, a config.Action) error {
+	if a.PC != "" {
+		if e.remote == nil {
+			return errors.New("Aktionen auf anderen PCs sind nicht verfügbar")
+		}
+		return e.remote.Run(ctx, a.PC, a)
+	}
 	plat := func(f func() error) error { return e.call(ctx, ActionTimeout, f) }
 	switch a.Type {
 	case "hotkey":

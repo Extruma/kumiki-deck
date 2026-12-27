@@ -29,8 +29,36 @@ type Config struct {
 	Relay         Relay        `json:"relay"`
 	Sender        Sender       `json:"sender"`
 	Kumikis       []Kumiki     `json:"kumikis,omitempty"` // weitere Kumikis (der erste steht in device/sender)
+	Remote        Remote       `json:"remote,omitempty"`  // dieser PC lässt sich von einem anderen PC steuern
+	PCs           []PC         `json:"pcs,omitempty"`     // weitere PCs, auf denen Tasten Aktionen ausführen
 	ActiveProfile string       `json:"activeProfile"`
 	Profiles      []Profile    `json:"profiles"`
+}
+
+// Remote: Dieser PC nimmt Aktionen von einem anderen Kumiki-Deck-PC an (Zweitrechner).
+type Remote struct {
+	Enabled bool   `json:"enabled,omitempty"`
+	Token   string `json:"token,omitempty"` // geheim
+}
+
+// PC ist ein weiterer Rechner mit Kumiki Deck, auf dem Aktionen laufen können.
+type PC struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Hosts       []string `json:"hosts"` // IP-Adressen und Rechnername, in dieser Reihenfolge versucht
+	Port        int      `json:"port"`
+	Token       string   `json:"token"`       // geheim
+	Fingerprint string   `json:"fingerprint"` // SHA-256 des Zertifikats (AB:CD:…)
+}
+
+// PC liefert den weiteren PC mit dieser ID (nil, wenn unbekannt).
+func (c *Config) PC(id string) *PC {
+	for i := range c.PCs {
+		if c.PCs[i].ID == id {
+			return &c.PCs[i]
+		}
+	}
+	return nil
 }
 
 // Device beschreibt den Geräte-Server.
@@ -237,6 +265,7 @@ type Action struct {
 	Name    string            `json:"name,omitempty"` // Anzeigename einer gewählten App (nur UI)
 	Args    string            `json:"args,omitempty"`
 	URL     string            `json:"url,omitempty"`
+	PC      string            `json:"pc,omitempty"` // ID eines weiteren PCs ("" = dieser PC)
 	Key     string            `json:"key,omitempty"`
 	Scene   string            `json:"scene,omitempty"`
 	Source  string            `json:"source,omitempty"`
@@ -389,6 +418,10 @@ func (c *Config) Masked() *Config {
 		mask(&m.Kumikis[i].Sender.Secret)
 		mask(&m.Kumikis[i].Pass)
 	}
+	mask(&m.Remote.Token)
+	for i := range m.PCs {
+		mask(&m.PCs[i].Token)
+	}
 	return m
 }
 
@@ -410,6 +443,10 @@ func (c *Config) WithoutSecrets() *Config {
 	m.Sender = Sender{}
 	for i := range m.Kumikis {
 		m.Kumikis[i].Sender, m.Kumikis[i].Pass = Sender{}, ""
+	}
+	m.Remote.Token = ""
+	for i := range m.PCs {
+		m.PCs[i].Token = ""
 	}
 	return m
 }
@@ -435,6 +472,12 @@ func (c *Config) Unmask(old *Config) {
 			keep(&c.Kumikis[i].Pass, o.Pass)
 		}
 	}
+	keep(&c.Remote.Token, old.Remote.Token)
+	for i := range c.PCs {
+		if o := old.PC(c.PCs[i].ID); o != nil {
+			keep(&c.PCs[i].Token, o.Token)
+		}
+	}
 }
 
 // KeepSecrets übernimmt alle Geheimnisse aus old (Import: „Geheimnisse bleiben erhalten“).
@@ -455,6 +498,8 @@ func (c *Config) KeepSecrets(old *Config) {
 	}
 	c.Sender = old.Sender
 	c.Kumikis = append([]Kumiki(nil), old.Kumikis...) // Geräte und ihre Sender gehören zu diesem PC
+	c.Remote = old.Remote
+	c.PCs = append([]PC(nil), old.PCs...)
 }
 
 // Migrate bringt eine Konfiguration von Version 0.1 auf 0.2: Relais mit neuem Topic

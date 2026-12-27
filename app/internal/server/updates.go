@@ -5,7 +5,9 @@ package server
 import (
 	"context"
 	"net/http"
+	"os"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -90,19 +92,30 @@ func (u *UI) updateInstall(w http.ResponseWriter, r *http.Request) {
 	} else {
 		u.Log.Infof("Konfiguration vor dem Update gesichert: %s", name)
 	}
-	tmp := u.ExePath + ".new"
+	// Neue Fassung immer als kumikideck.exe in den Ordner der laufenden EXE; eine heruntergeladene
+	// kumikideck-<Version>.exe wird nach dem Neustart gelöscht.
+	target := update.StableName(u.ExePath)
+	tmp := target + ".new"
 	v, err := u.Update.Download(ctx, tmp)
 	if err != nil {
 		u.Log.Errorf("Update: %v", err)
 		writeErr(w, http.StatusBadGateway, err.Error())
 		return
 	}
-	if err := update.Replace(u.ExePath, tmp); err != nil {
+	if _, err := os.Stat(target); err == nil || strings.EqualFold(target, u.ExePath) {
+		err = update.Replace(target, tmp)
+		if err != nil {
+			u.Log.Errorf("Update: %v", err)
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	} else if err := os.Rename(tmp, target); err != nil {
+		_ = os.Remove(tmp)
 		u.Log.Errorf("Update: %v", err)
-		writeErr(w, http.StatusInternalServerError, err.Error())
+		writeErr(w, http.StatusInternalServerError, "Neue Fassung konnte nicht gespeichert werden: "+err.Error())
 		return
 	}
-	u.Log.Infof("Update auf Version %s installiert – App startet neu", v)
-	writeJSON(w, 200, map[string]any{"ok": true, "version": v})
-	go func() { time.Sleep(700 * time.Millisecond); u.Restart() }()
+	u.Log.Infof("Update auf Version %s installiert (%s) – App startet neu", v, target)
+	writeJSON(w, 200, map[string]any{"ok": true, "version": v, "file": target})
+	go func() { time.Sleep(700 * time.Millisecond); u.Restart(target) }()
 }

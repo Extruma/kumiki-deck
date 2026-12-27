@@ -37,3 +37,12 @@ type IconExtractor interface {
 type FolderPicker interface {
 	PickFolder(start string) (string, error)
 }
+
+// Firewall ist optional: Plattformen, die die Firewall-Freigabe prüfen und einrichten können.
+type Firewall interface {
+	// FirewallState: "ok", "blocked" (eine Regel blockiert die App) oder "unknown".
+	FirewallState(exe string, port int) (string, error)
+	// FixFirewall entfernt Sperrregeln für Kumiki Deck und erlaubt den Port im Heimnetz
+	// (fragt per Windows-Dialog nach Administratorrechten).
+	FixFirewall(port int) error
+}

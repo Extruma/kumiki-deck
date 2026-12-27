@@ -124,3 +124,21 @@ func TestReplace(t *testing.T) {
 		t.Fatal("old nicht entfernt")
 	}
 }
+
+func TestCleanupOld(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{"kumikideck-0.6.9.exe", "kumikideck-0.6.12.exe", "kumikideck-0.6.13.exe", "kumikideck.exe", "andere.exe", "kumikideck-0.7.0.exe"} {
+		os.WriteFile(filepath.Join(dir, n), []byte("x"), 0o600)
+	}
+	exe := filepath.Join(dir, "kumikideck.exe")
+	CleanupOld(context.Background(), exe, "0.6.13", nil)
+	for n, want := range map[string]bool{"kumikideck-0.6.9.exe": false, "kumikideck-0.6.12.exe": false, "kumikideck-0.6.13.exe": true, "kumikideck.exe": true, "andere.exe": true, "kumikideck-0.7.0.exe": true} {
+		_, err := os.Stat(filepath.Join(dir, n))
+		if (err == nil) != want {
+			t.Errorf("%s: vorhanden=%v, erwartet %v", n, err == nil, want)
+		}
+	}
+	if StableName(filepath.Join(dir, "kumikideck-0.6.13.exe")) != exe {
+		t.Fatal("StableName")
+	}
+}

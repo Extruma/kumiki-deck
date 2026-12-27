@@ -5,11 +5,14 @@
 package server
 
 import (
+	"context"
 	"crypto/subtle"
 	"crypto/tls"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,6 +22,7 @@ import (
 	"github.com/extruma/kumiki-deck/internal/engine"
 	"github.com/extruma/kumiki-deck/internal/logx"
 	"github.com/extruma/kumiki-deck/internal/relay"
+	"github.com/extruma/kumiki-deck/internal/remote"
 	"github.com/extruma/kumiki-deck/internal/sender"
 )
 
@@ -103,6 +107,10 @@ func (d *Device) Seen() {
 // POST /api/deck/press (kumiki.local_post, PROTOCOL.md §2a).
 func (d *Device) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimSuffix(r.URL.Path, "/")
+	if path == remote.PathRun || path == remote.PathPing {
+		d.remoteCall(w, r, path)
+		return
+	}
 	isPress := path == "/api/deck/press"
 	if isPress && r.Method != http.MethodPost || !isPress && r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", map[bool]string{true: "POST", false: "GET"}[isPress])
@@ -215,4 +223,48 @@ func (d *Device) press(w http.ResponseWriter, r *http.Request, dev string) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(out))
+}
+
+// remoteCall nimmt Aktionen eines anderen Kumiki-Deck-PCs an (nur wenn freigegeben).
+func (d *Device) remoteCall(w http.ResponseWriter, r *http.Request, path string) {
+	if r.Method != http.MethodPost {
+		jsonErr(w, http.StatusMethodNotAllowed, `{"err":"method"}`)
+		return
+	}
+	cfg := d.Store.Current()
+	if !cfg.Remote.Enabled || !remote.Authorized(r, cfg.Remote.Token) {
+		d.mu.Lock()
+		logIt := time.Since(d.lastFail) > time.Minute
+		d.lastFail = time.Now()
+		d.mu.Unlock()
+		if logIt {
+			d.Log.Errorf("Anderer PC: Zugriff von %s abgelehnt (nicht freigegeben oder falsches Token)", clientIP(r))
+		}
+		jsonErr(w, http.StatusUnauthorized, `{"err":"token"}`)
+		return
+	}
+	if path == remote.PathPing {
+		name, _ := os.Hostname()
+		writeJSONDev(w, map[string]string{"name": name})
+		return
+	}
+	var a config.Action
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&a); err != nil {
+		jsonErr(w, http.StatusBadRequest, `{"err":"Ungültige Aktion"}`)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	if err := d.Engine.RunRemote(ctx, a); err != nil {
+		b, _ := json.Marshal(map[string]string{"err": err.Error()})
+		jsonErr(w, http.StatusUnprocessableEntity, string(b))
+		return
+	}
+	writeJSONDev(w, map[string]bool{"ok": true})
+}
+
+func writeJSONDev(w http.ResponseWriter, v any) {
+	b, _ := json.Marshal(v)
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(b)
 }

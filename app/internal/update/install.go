@@ -15,6 +15,8 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -163,6 +165,50 @@ func Cleanup(ctx context.Context, exe string) {
 		case <-ctx.Done():
 			return
 		case <-time.After(2 * time.Second):
+		}
+	}
+}
+
+// StableName ist der feste Dateiname der App im Ordner der laufenden EXE. Heruntergeladene
+// Dateien heißen kumikideck-<Version>.exe; nach einem Update liegt dort nur noch kumikideck.exe.
+func StableName(exe string) string {
+	return filepath.Join(filepath.Dir(exe), "kumikideck.exe")
+}
+
+var versionedRe = regexp.MustCompile(`(?i)^kumikideck-(\d+\.\d+\.\d+)\.exe$`)
+
+// CleanupOld löscht im Ordner der EXE ältere Fassungen (kumikideck-<Version>.exe mit
+// kleinerer Version als current).
+// Läuft eine alte Fassung noch (gerade beendet), wird einige Sekunden lang erneut versucht.
+func CleanupOld(ctx context.Context, exe, current string, logf func(string, ...any)) {
+	dir := filepath.Dir(exe)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	var del []string
+	for _, e := range entries {
+		p := filepath.Join(dir, e.Name())
+		if e.IsDir() || strings.EqualFold(p, exe) {
+			continue
+		}
+		if m := versionedRe.FindStringSubmatch(e.Name()); m != nil && Newer(current, m[1]) {
+			del = append(del, p)
+		}
+	}
+	for _, p := range del {
+		for i := 0; i < 20; i++ {
+			if err := os.Remove(p); err == nil || errors.Is(err, os.ErrNotExist) {
+				if logf != nil {
+					logf("Alte Fassung gelöscht: %s", filepath.Base(p))
+				}
+				break
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(500 * time.Millisecond):
+			}
 		}
 	}
 }

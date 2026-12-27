@@ -312,6 +312,7 @@
     box.appendChild(lookPanel(b, b.on, true));
     return box;
   }
+  const REMOTE_OK = new Set(['hotkey', 'text', 'launch', 'url', 'media', 'mic.toggle', 'mic.mute', 'mic.unmute', 'volume', 'focus', 'folder', 'spotify', 'run', 'obs.scene', 'obs.stream', 'obs.record', 'obs.source', 'obs.replay', 'obs.vcam', 'obs.studio', 'obs.mute', 'http']);
   /* Startmenü-Apps (auch Microsoft Store) auswählen */
   async function pickApp(onPick) {
     let list = [], msg = '';
@@ -463,6 +464,11 @@
     const body = h('div', { class: 'ac-body' });
     if (!d) body.appendChild(h('pre', { class: 'raw' }, JSON.stringify(a, null, 2)));
     else d.f.forEach((f) => { if (!f.when || f.when(a)) body.appendChild(actField(a, f, b, key, i)); });
+    // Ausführen auf: dieser PC oder ein gekoppelter weiterer PC
+    if ((S.cfg.pcs || []).length && REMOTE_OK.has(a.type)) {
+      body.appendChild(KD.field('Ausführen auf', h('select', { onchange: (e) => set(() => { if (e.target.value) a.pc = e.target.value; else delete a.pc; }, null, false) },
+        h('option', { value: '' }, 'Diesem PC'), ...(S.cfg.pcs || []).map((p) => h('option', { value: p.id, selected: a.pc === p.id ? '' : null }, p.name)))));
+    }
     if (d && !d.f.length) body.appendChild(h('div', { class: 'muted small' }, 'Keine weiteren Angaben nötig.'));
     card.appendChild(body);
     return card;

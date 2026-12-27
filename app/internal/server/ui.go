@@ -30,6 +30,7 @@ import (
 	"github.com/extruma/kumiki-deck/internal/obs"
 	"github.com/extruma/kumiki-deck/internal/platform"
 	"github.com/extruma/kumiki-deck/internal/relay"
+	"github.com/extruma/kumiki-deck/internal/remote"
 	"github.com/extruma/kumiki-deck/internal/sender"
 	"github.com/extruma/kumiki-deck/internal/sprite"
 	"github.com/extruma/kumiki-deck/internal/twitch"
@@ -93,14 +94,15 @@ type UI struct {
 	Version     string
 	ExePath     string
 	AssetsDir   string
-	Port        int             // tatsächlicher Port (für Host-/Origin-Prüfung)
-	Session     string          // Sitzungstoken; alle /api/-Anfragen brauchen es
-	Relay       RelayInfo       // darf nil sein
-	Sender      SenderInfo      // darf nil sein
-	Sprites     *sprite.Cache   // für /api/sprite?asset=
-	Update      *update.Checker // darf nil sein
-	Restart     func()          // beendet die App und startet die (neue) EXE; nil = nicht möglich
-	Senders     *sender.Group   // Sender weiterer Kumikis (darf nil sein)
+	Port        int              // tatsächlicher Port (für Host-/Origin-Prüfung)
+	Session     string           // Sitzungstoken; alle /api/-Anfragen brauchen es
+	Relay       RelayInfo        // darf nil sein
+	Sender      SenderInfo       // darf nil sein
+	Sprites     *sprite.Cache    // für /api/sprite?asset=
+	Update      *update.Checker  // darf nil sein
+	Restart     func(exe string) // beendet die App und startet die (neue) EXE; nil = nicht möglich
+	Senders     *sender.Group    // Sender weiterer Kumikis (darf nil sein)
+	PCClient    *remote.Client   // Aktionen auf weiteren PCs
 
 	auth uiAuth
 
@@ -157,6 +159,13 @@ func (u *UI) Handler() http.Handler {
 	m.HandleFunc("POST /api/appicon", u.appIcon)
 	m.HandleFunc("POST /api/pickfolder", u.pickFolder)
 	m.HandleFunc("POST /api/background/stop", u.backgroundStop)
+	m.HandleFunc("GET /api/remote", u.remoteInfo)
+	m.HandleFunc("POST /api/firewall/fix", u.firewallFix)
+	m.HandleFunc("POST /api/firewall/check", u.firewallCheck)
+	m.HandleFunc("POST /api/remote", u.remoteSet)
+	m.HandleFunc("POST /api/pcs", u.pcAdd)
+	m.HandleFunc("POST /api/pcs/remove", u.pcRemove)
+	m.HandleFunc("POST /api/pcs/test", u.pcTest)
 	m.HandleFunc("GET /assets/{id}", u.asset)
 	m.HandleFunc("GET /api/obs/scenes", u.obsScenes)
 	m.HandleFunc("GET /api/obs/sources", u.obsSources)
@@ -299,7 +308,8 @@ func (u *UI) putConfig(w http.ResponseWriter, r *http.Request) {
 	// Relais, Sender und Kumiki-Adresse haben eigene Endpunkte; eine (evtl. ältere) Kopie
 	// aus dem Editor darf sie nicht zurücksetzen.
 	c.Relay, c.Sender, c.Device.Kumiki, c.Device.KumikiPass, c.UI.PassHash = cur.Relay, cur.Sender, cur.Device.Kumiki, cur.Device.KumikiPass, cur.UI.PassHash
-	c.Kumikis = cur.Kumikis // weitere Kumikis: eigene Endpunkte (/api/kumikis)
+	c.Kumikis = cur.Kumikis               // weitere Kumikis: eigene Endpunkte (/api/kumikis)
+	c.Remote, c.PCs = cur.Remote, cur.PCs // weitere PCs: eigene Endpunkte (/api/remote, /api/pcs)
 	c.Unmask(cur)
 	if c.Device.Port != cur.Device.Port || c.UI.Port != cur.UI.Port {
 		u.Log.Infof("Port geändert – wirkt nach einem Neustart der App")
@@ -350,6 +360,7 @@ func (u *UI) status(w http.ResponseWriter, r *http.Request) {
 		"sender":        senderSt,
 		"warnings":      warnings,
 		"background":    platform.Background(),
+		"firewall":      u.firewallState(),
 	})
 }
 

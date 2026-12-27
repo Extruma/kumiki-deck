@@ -10,6 +10,7 @@ kann. Dieses Dokument beschreibt, was geschützt ist, wie, und wo die Grenzen li
 | --- | --- | --- |
 | Kumiki → PC: Tastenseiten (`GET /api/deck/model`) | HTTPS, Port 8765 | TLS ≥ 1.2, Zertifikats-Pinning (SHA-256-Fingerabdruck) durch den Kumiki, Bearer-Token |
 | Kumiki → PC: Tastendrücke (`POST /api/deck/press`) | HTTPS, Port 8765 | wie oben; höchstens 256 Byte, 5 pro Sekunde (Firmware) |
+| PC → anderer PC: Aktionen (`POST /api/remote/run`, nur wenn dort „Dieser PC darf gesteuert werden“ an ist) | HTTPS, Port 8765 | TLS ≥ 1.2, Zertifikats-Pinning per Fingerabdruck aus dem Kopplungscode, eigenes Token (48 Zeichen, erneuerbar); keine Seiten-/Profilwechsel, höchstens 16 KiB |
 | PC → Kumiki: Live-Zustände (lokaler Sender) | HTTP, Heimnetz | HMAC-SHA256 mit Einmal-Challenge: fälschungssicher, aber **nicht verschlüsselt** |
 | App → Geräteseite des Kumiki (Einrichtung) | HTTP, Heimnetz | Passwort/Sitzung der Kumiki-Seite; **nicht verschlüsselt** (Firmware) |
 | Browser → Einstellungsseite der App | HTTP, nur `127.0.0.1:8766` | Sitzungsschlüssel, Host-/Origin-Prüfung, optional Passwort |
@@ -18,7 +19,8 @@ kann. Dieses Dokument beschreibt, was geschützt ist, wie, und wo die Grenzen li
 | App → Twitch (Live-Status) | HTTPS | ohne Zugangsdaten über decapi.me (nur Kanalname wird übertragen), sonst offizielle Twitch-API mit eigener Client-ID/Secret (Secret wird wie alle Geheimnisse maskiert) |
 | App → YouTube (Live-Status) | HTTPS | liest die öffentliche Seite youtube.com/<kanal>/live (nur Kanalname wird übertragen); optional eigener API-Schlüssel (maskiert) |
 | App → Update-Prüfung | HTTPS | liest die Versionsangabe des neuesten GitHub-Releases |
-| App → Update-Installation (nur auf Klick) | HTTPS | EXE nur von github.com/*.githubusercontent.com (bzw. dem Server der eigenen Update-Quelle), Pflicht-Prüfung der SHA-256-Summe aus dem Release, Größenlimit; danach Austausch der EXE und Neustart |
+| App → Update-Installation (nur auf Klick) | HTTPS | EXE nur von github.com/*.githubusercontent.com (bzw. dem Server der eigenen Update-Quelle), Pflicht-Prüfung der SHA-256-Summe aus dem Release, Größenlimit; danach als `kumikideck.exe` im selben Ordner speichern, Neustart, ältere `kumikideck-<Version>.exe` dort löschen |
+| App → Windows-Firewall (nur auf Klick, mit Administrator-Abfrage) | lokal | entfernt nur Sperrregeln für `kumikideck*.exe` und legt die Regel „Kumiki Deck“ an: eingehend TCP auf dem Geräte-Port, nur aus dem lokalen Subnetz |
 
 ## PC-App
 

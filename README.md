@@ -76,6 +76,7 @@ Label; Systemwerte aktualisieren sich am Kumiki etwa alle 10 Sekunden.
   automatisch (auch bei passwortgeschützter Geräteseite)
 - **Updates in der Übersicht:** zeigt neue App-Versionen (GitHub-Releases) und ein veraltetes Widget;
   App-Update mit einem Klick inklusive Prüfsummen-Kontrolle, Widget-Update mit einem Klick
+- **Mehrere PCs mit einem Kumiki:** Tasten können Aktionen auf einem zweiten PC ausführen (z. B. Laptop)
 - **Mehrere Kumikis an einem PC** (bis zu 9), z. B. einer fürs Streaming und einer fürs Büro – jeder
   mit eigenem Profil oder demselben wie der Haupt-Kumiki, unabhängig blätternd
 - **Automatische Sicherung** der Konfiguration vor jedem Update, Import und jeder Einrichtung;

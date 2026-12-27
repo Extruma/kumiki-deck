@@ -34,6 +34,7 @@ import (
 	"github.com/extruma/kumiki-deck/internal/obs"
 	"github.com/extruma/kumiki-deck/internal/platform"
 	"github.com/extruma/kumiki-deck/internal/relay"
+	"github.com/extruma/kumiki-deck/internal/remote"
 	"github.com/extruma/kumiki-deck/internal/sender"
 	"github.com/extruma/kumiki-deck/internal/server"
 	"github.com/extruma/kumiki-deck/internal/sprite"
@@ -43,7 +44,7 @@ import (
 )
 
 // Version der App (per -ldflags "-X main.Version=…" überschreibbar).
-var Version = "0.6.12"
+var Version = "0.7.0"
 
 func main() {
 	if err := run(); err != nil {
@@ -148,7 +149,8 @@ func run() error {
 	group := &sender.Group{Log: log} // Sender weiterer Kumikis
 	group.Start(ctx)
 	dev := &server.Device{Store: store, Log: log}
-	eng := engine.New(engine.Options{Store: store, Platform: plat, OBS: obsc, HA: hac, Twitch: twc, YouTube: ytc, Log: log,
+	pcs := &remote.Client{Store: store}
+	eng := engine.New(engine.Options{Store: store, Remote: pcs, Platform: plat, OBS: obsc, HA: hac, Twitch: twc, YouTube: ytc, Log: log,
 		Notifier: fanout{pub, group}, Sprites: sprites, OnRelayed: dev.Seen})
 	dev.Engine = eng
 	pub.SetSource(eng)
@@ -194,7 +196,13 @@ func run() error {
 	}
 
 	exe, _ := os.Executable()
-	go update.Cleanup(ctx, exe) // Rest eines Updates (kumikideck.exe.old) entfernen
+	go update.Cleanup(ctx, exe)                        // Rest eines Updates (kumikideck.exe.old) entfernen
+	go update.CleanupOld(ctx, exe, Version, log.Infof) // ältere kumikideck-<Version>.exe im selben Ordner
+	if store.Current().General.Autostart {             // Autostart auf die aktuelle EXE zeigen lassen
+		if err := plat.SetAutostart(true, exe); err != nil {
+			log.Errorf("Autostart aktualisieren: %v", err)
+		}
+	}
 	restart := false
 
 	// Geräte-Server (HTTPS)
@@ -222,10 +230,13 @@ func run() error {
 	// UI-Server (nur 127.0.0.1)
 	ui := &server.UI{Store: store, Engine: eng, Device: dev, OBS: obsc, HA: hac, Twitch: twc, YouTube: ytc, Platform: plat, Log: log,
 		Fingerprint: fp, Version: Version, ExePath: exe, AssetsDir: filepath.Join(dir, "assets"), Port: cfg.UI.Port,
-		Session: session, Relay: sub, Sender: pub, Senders: group, Sprites: sprites, Update: upd}
-	ui.Restart = func() { restart = true; cancel(); plat.Quit() }
+		Session: session, Relay: sub, Sender: pub, Senders: group, Sprites: sprites, Update: upd, PCClient: pcs}
+	restartExe := exe
+	ui.Restart = func(p string) { restart, restartExe = true, p; cancel(); plat.Quit() }
 	wg.Add(1)
 	go func() { defer wg.Done(); ui.RunWidgetCheck(ctx) }()
+	wg.Add(1)
+	go func() { defer wg.Done(); ui.RunFirewallCheck(ctx) }()
 	uiSrv := server.NewUIServer(ui)
 	uiLn, err := net.Listen("tcp", uiSrv.Addr)
 	uiOK := err == nil
@@ -309,7 +320,7 @@ func run() error {
 		if *noTray {
 			args = append(args, "-no-tray")
 		}
-		if err := exec.Command(exe, args...).Start(); err != nil {
+		if err := exec.Command(restartExe, args...).Start(); err != nil {
 			log.Errorf("Neustart nach Update: %v", err)
 		}
 	}
@@ -339,6 +350,10 @@ func secrets(c *config.Config) []string {
 	for _, k := range c.Kumikis {
 		out = append(out, k.Pass, k.Sender.Secret)
 	}
+	for _, p := range c.PCs {
+		out = append(out, p.Token)
+	}
+	out = append(out, c.Remote.Token)
 	return append(out, c.Device.Token, c.Device.KumikiPass, c.Integrations.OBS.Password, c.Integrations.HomeAssistant.Token,
 		c.Integrations.Twitch.Secret, c.Integrations.YouTube.APIKey, c.Relay.Token, c.Relay.Topic, c.Sender.Secret)
 }

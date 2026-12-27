@@ -3,6 +3,17 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.7.0 – 2026-12-27
+
+- **Mehrere PCs mit einem Kumiki:** Tasten können Aktionen auf einem zweiten PC ausführen (z. B. Laptop
+  neben dem Rechner). Auf dem zweiten PC *Einstellungen → Mehrere PCs → „Dieser PC darf gesteuert
+  werden“* einschalten, den Code auf dem Haupt-PC einfügen, an der Taste „Ausführen auf“ wählen.
+  Verbindung verschlüsselt mit festgenageltem Zertifikat und eigenem Token.
+- **Firewall-Freigabe nachträglich:** Hat man beim ersten Start die Windows-Abfrage abgelehnt, zeigt die
+  App einen Hinweis mit „Jetzt zulassen“; außerdem unter *Kumiki koppeln → Windows-Firewall*.
+- **Updates ersetzen die alte Datei:** Die neue Fassung liegt danach als `kumikideck.exe` im selben Ordner;
+  ältere `kumikideck-<Version>.exe` dort werden beim Start gelöscht, der Autostart zeigt auf die neue Datei.
+
 ## 0.6.12 – 2026-12-27
 
 - **Schutz für Befehle ohne Fenster** („Befehl ausführen“ mit „Fenster verbergen“):

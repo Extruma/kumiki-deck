@@ -4,7 +4,7 @@
   'use strict';
   const KD = window.KD, h = KD.h, S = KD.S;
 
-  const SECTIONS = [['pair', 'Kumiki koppeln', 'link'], ['widget', 'Updates', 'refresh'], ['general', 'Allgemein & Theme', 'gear'], ['obs', 'OBS Studio', 'live'], ['ha', 'Home Assistant', 'home'], ['twitch', 'Twitch', 'live'], ['youtube', 'YouTube', 'play'], ['data', 'Export, Import & Sicherung', 'download'], ['log', 'Protokoll & Fehlerbericht', 'text']];
+  const SECTIONS = [['pair', 'Kumiki koppeln', 'link'], ['widget', 'Updates', 'refresh'], ['general', 'Allgemein & Theme', 'gear'], ['obs', 'OBS Studio', 'live'], ['ha', 'Home Assistant', 'home'], ['twitch', 'Twitch', 'live'], ['youtube', 'YouTube', 'play'], ['pcs', 'Mehrere PCs', 'monitor'], ['data', 'Export, Import & Sicherung', 'download'], ['log', 'Protokoll & Fehlerbericht', 'text']];
 
   let GEN = 0;
   KD.openSettings = function (start) {
@@ -17,7 +17,7 @@
       KD.clear(nav);
       SECTIONS.forEach(([sid, name, ic]) => nav.appendChild(h('button', { type: 'button', class: sid === cur ? 'on' : '', 'aria-current': sid === cur ? 'page' : null, onclick: () => show(sid) }, KD.ico(ic, 16), name)));
       KD.clear(content);
-      ({ pair: pairView, widget: widgetView, general: generalView, obs: obsView, ha: haView, twitch: twitchView, youtube: youtubeView, data: dataView, log: logView })[cur](content, () => timer, (t) => { timer = t; });
+      ({ pair: pairView, widget: widgetView, general: generalView, obs: obsView, ha: haView, twitch: twitchView, youtube: youtubeView, pcs: pcsView, data: dataView, log: logView })[cur](content, () => timer, (t) => { timer = t; });
     };
     show(cur);
     KD.modal({ title: 'Einstellungen', body, wide: true, onClose: () => clearInterval(timer),
@@ -186,6 +186,17 @@
         h('p', { class: 'muted small' }, 'Das Passwort bleibt nur in deiner lokalen Konfiguration und erscheint nie im Protokoll. Hinweis: Die Geräteseite des Kumiki arbeitet mit HTTP – Passwort, Token und Senderschlüssel gehen beim Einrichten unverschlüsselt durchs WLAN. Richte den Kumiki deshalb nur im eigenen, vertrauenswürdigen WLAN ein. Die Tastendrücke und Tastenseiten selbst laufen verschlüsselt (HTTPS).'));
     }
     /* Weitere Kumikis an diesem PC (z. B. Streaming + Büro), je mit eigenem Profil */
+    function fwView() {
+      const st = h('span', { class: 'muted small' });
+      const paint = (v) => { st.textContent = v === 'ok' ? ' ✓ Freigabe vorhanden' : v === 'blocked' ? ' ✗ Kumiki Deck wird blockiert' : v === 'unknown' ? ' Keine eigene Freigabe gefunden (Windows fragt beim Start ggf. nach)' : ''; };
+      paint(S.status && S.status.firewall);
+      return h('section', { class: 'wstep', 'aria-label': 'Windows-Firewall' },
+        h('h4', { class: 'stitle' }, 'Windows-Firewall'),
+        h('p', { class: 'dlg-text' }, 'Der Kumiki verbindet sich über das Heimnetz mit diesem PC. Hast du beim ersten Start die Windows-Abfrage abgelehnt, ist der Zugriff gesperrt. „Freigabe einrichten“ hebt die Sperre auf und erlaubt den Zugriff nur aus dem eigenen Netz (Windows fragt nach Administratorrechten).'),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn small primary', type: 'button', onclick: async (e) => { await KD.fixFirewall(e.currentTarget); paint(S.status && S.status.firewall); } }, KD.ico('check', 14), 'Freigabe einrichten'),
+          h('button', { class: 'btn small', type: 'button', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; st.textContent = ' prüfe …'; try { const r = await KD.api('POST', '/api/firewall/check', {}); if (S.status) S.status.firewall = r.firewall; paint(r.firewall); } catch (err) { st.textContent = ' ' + err.message; } b.disabled = false; } }, KD.ico('refresh', 14), 'Prüfen'), st));
+    }
     function moreView() {
       const list = (S.cfg.kumikis || []);
       const profOpts = (sel) => [h('option', { value: '' }, 'wie Haupt-Kumiki'), ...(S.cfg.profiles || []).map((p) => h('option', { value: p.id, selected: p.id === sel ? '' : null }, p.name))];
@@ -235,7 +246,7 @@
     function draw() {
       const keepScroll = box.scrollTop; P.live = []; KD.clear(box);
       box.appendChild(modeSwitch());
-      if (pairMode === 'auto') { box.appendChild(autoView()); box.appendChild(moreView()); box.scrollTop = keepScroll; return; }
+      if (pairMode === 'auto') { box.appendChild(autoView()); box.appendChild(fwView()); box.appendChild(moreView()); box.scrollTop = keepScroll; return; }
       box.appendChild(stepper());
       box.appendChild(h('section', { class: 'wstep', 'aria-label': 'Schritt ' + (pairStep + 1) + ': ' + STEPS[pairStep][1] },
         h('h4', { class: 'wtitle' }, h('span', { class: 'wn' }, String(pairStep + 1)), STEPS[pairStep][1]), STEP_FN[pairStep]()));
@@ -436,6 +447,56 @@
   };
 
   /* ----- Log ----- */
+  /* ----- Mehrere PCs: ein Kumiki steuert auch einen zweiten PC (z. B. Laptop) ----- */
+  async function pcsView(box) {
+    const setPCs = (c) => { S.cfg.pcs = KD.clone(c.pcs || []); if (S.saved) { S.saved.pcs = KD.clone(S.cfg.pcs); S.savedJson = JSON.stringify(S.saved); } };
+    sect('Mehrere PCs', 'Ein Kumiki kann Tasten auch auf einem anderen PC ausführen, z. B. auf dem Laptop neben dem Rechner. Der Kumiki bleibt mit diesem PC verbunden; beide PCs müssen an sein und Kumiki Deck laufen haben.').forEach((n) => n && box.appendChild(n));
+    box.appendChild(h('ol', { class: 'small', style: 'margin:0 0 12px 18px' },
+      h('li', null, 'Auf dem anderen PC (z. B. Laptop) Kumiki Deck starten und hier unten „Dieser PC darf gesteuert werden“ einschalten. Den angezeigten Code kopieren.'),
+      h('li', null, 'Auf dem PC, mit dem der Kumiki verbunden ist, den Code bei „PC hinzufügen“ einfügen.'),
+      h('li', null, 'An einer Taste unter „Aktionen“ bei „Ausführen auf“ den anderen PC wählen.')));
+    // Liste der gekoppelten PCs
+    box.appendChild(h('h3', { class: 'stitle' }, 'Weitere PCs, die dieser PC steuert'));
+    const list = h('div');
+    const paintList = () => {
+      KD.clear(list);
+      const pcs = S.cfg.pcs || [];
+      if (!pcs.length) list.appendChild(h('p', { class: 'muted small' }, 'Noch kein weiterer PC gekoppelt.'));
+      pcs.forEach((p) => {
+        const st = h('span', { class: 'muted small' });
+        list.appendChild(h('div', { class: 'kcard' }, h('div', { class: 'row' }, KD.ico('monitor', 16), h('strong', null, p.name), h('span', { class: 'muted small' }, (p.hosts || []).join(', ')), st),
+          h('div', { class: 'row' },
+            h('button', { class: 'btn small', type: 'button', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; st.textContent = ' prüfe …'; try { await KD.api('POST', '/api/pcs/test', { id: p.id }); st.textContent = ' ✓ erreichbar'; } catch (err) { st.textContent = ' ✗ ' + err.message; } b.disabled = false; } }, KD.ico('refresh', 14), 'Verbindung testen'),
+            h('button', { class: 'btn small danger', type: 'button', onclick: async () => { try { setPCs(await KD.api('POST', '/api/pcs/remove', { id: p.id })); paintList(); } catch (err) { KD.toast(err.message, 'err'); } } }, KD.ico('trash', 14), 'Entfernen'))));
+      });
+    };
+    paintList(); box.appendChild(list);
+    const code = h('input', { type: 'text', placeholder: 'KDPC1.…', spellcheck: 'false', 'aria-label': 'Kopplungscode des anderen PCs' });
+    const add = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+      add.disabled = true;
+      try { setPCs(await KD.api('POST', '/api/pcs', { code: code.value })); code.value = ''; paintList(); KD.toast('PC gekoppelt – jetzt an einer Taste „Ausführen auf“ wählen', 'ok'); }
+      catch (err) { KD.toast(err.message, 'err'); }
+      add.disabled = false;
+    } }, KD.ico('plus', 15), 'PC hinzufügen');
+    box.appendChild(KD.field('Kopplungscode vom anderen PC', h('div', { class: 'row' }, code, add), 'Die App prüft die Verbindung vor dem Speichern.'));
+    // Dieser PC als Zweitrechner
+    box.appendChild(h('h3', { class: 'stitle' }, 'Dieser PC'));
+    const out = h('div');
+    const paint = (r) => {
+      KD.clear(out);
+      out.appendChild(KD.switchEl(!!r.enabled, async (v) => { try { paint(await KD.api('POST', '/api/remote', { enabled: v })); } catch (e) { KD.toast(e.message, 'err'); } }, 'Dieser PC darf von einem anderen PC gesteuert werden'));
+      if (!r.enabled || !r.code) return;
+      const ta = h('textarea', { rows: 3, readonly: '', spellcheck: 'false', style: 'font-family:monospace;font-size:12px' }, r.code);
+      out.appendChild(KD.field('Kopplungscode für den anderen PC', ta, 'Wie ein Passwort behandeln: Wer den Code hat, kann im Heimnetz Aktionen auf diesem PC auslösen.'));
+      out.appendChild(h('div', { class: 'row' },
+        h('button', { class: 'btn small', type: 'button', onclick: async () => { const ok = await KD.copyText(r.code); KD.toast(ok ? 'Code kopiert' : 'Kopieren nicht möglich', ok ? 'ok' : 'err'); } }, KD.ico('copy', 14), 'Code kopieren'),
+        h('button', { class: 'btn small', type: 'button', onclick: async () => { if (!(await KD.confirm('Neuen Code erzeugen?', 'Der alte Code funktioniert danach nicht mehr; der andere PC muss neu koppeln.', 'Neu erzeugen', true))) return; try { paint(await KD.api('POST', '/api/remote', { enabled: true, renew: true })); } catch (e) { KD.toast(e.message, 'err'); } } }, KD.ico('refresh', 14), 'Neuen Code erzeugen')));
+      out.appendChild(h('div', { class: 'note', role: 'note' }, KD.ico('info', 16), h('span', null, 'Windows fragt eventuell nach der Firewall-Freigabe für Kumiki Deck – bitte für private Netzwerke zulassen.')));
+    };
+    box.appendChild(out);
+    try { paint(await KD.api('GET', '/api/remote')); } catch (e) { out.textContent = e.message; }
+  }
+
   async function logView(box, getT, setT) {
     // Befehle ohne Fenster (Aktion „Befehl ausführen“ mit „Fenster verbergen“)
     const bgBox = h('div', { role: 'status' });
