@@ -23,15 +23,24 @@ func (u *UI) apps(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"apps": []platform.App{}, "msg": "Auf diesem System nicht verfügbar – Pfad von Hand eintragen."})
 		return
 	}
+	list, err := cachedApps(l, r.URL.Query().Get("fresh") == "1")
+	if err != nil {
+		writeJSON(w, 200, map[string]any{"apps": []platform.App{}, "msg": err.Error()})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"apps": list})
+}
+
+// cachedApps liest die installierten Apps höchstens einmal pro Minute.
+func cachedApps(l platform.AppLister, fresh bool) ([]platform.App, error) {
 	appsCache.Lock()
 	defer appsCache.Unlock()
-	if appsCache.list == nil || time.Since(appsCache.at) > time.Minute || r.URL.Query().Get("fresh") == "1" {
+	if appsCache.list == nil || time.Since(appsCache.at) > time.Minute || fresh {
 		list, err := l.Apps()
 		if err != nil {
-			writeJSON(w, 200, map[string]any{"apps": []platform.App{}, "msg": err.Error()})
-			return
+			return nil, err
 		}
 		appsCache.list, appsCache.at = list, time.Now()
 	}
-	writeJSON(w, 200, map[string]any{"apps": appsCache.list})
+	return appsCache.list, nil
 }

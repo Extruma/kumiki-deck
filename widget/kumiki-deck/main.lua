@@ -1,9 +1,9 @@
--- Kumiki Deck 0.3.8, MIT+Commons Clause (c) 2026 Extruma
+-- Kumiki Deck 0.3.9, MIT+Commons Clause (c) 2026 Extruma
 -- Ausfuehrungslimit: Seite wird stueckweise aufgebaut (Plan, dann 2 Tasten je Ereignis).
 local W,H,M,G,T0,RO=480,320,8,8,36,90
 local S,F,ty,TB,TS=string,string.format,type,"table","string"
 local m,page,stat,ob,ic,cur=nil,1,{l=0,r=0},nil,{},nil
-local busy,busyAt,lastGet,nG,want,pq=nil,0,-99999,0,false,{}
+local busy,busyAt,lastGet,nG,want,pq,rb=nil,0,-99999,0,false,{},nil
 local fails,ofl,perr,stq,ljn=0,false,nil,nil,nil
 local nid,hl,fx,msg,msgT,lastExt,lastMin=0,nil,nil,nil,0,-999999,-1
 local function fl(a) return tonumber(F("%d",a-a%1)) end
@@ -244,7 +244,7 @@ end
 local function gotModel(status,body,err)
  local t=now()
  local d=nil
- if not err and status==200 then d=kumiki.json(body) end
+ if not err and status==200 and body then d=kumiki.json(body) end
  if ty(d)~=TB or ty(d.pages)~=TB or #d.pages<1 then
   fails=fails+1
   ofl=true
@@ -303,12 +303,18 @@ local function apply(d)
  end
  if ty(d.x)==TS and d.x~="" then note(utr(d.x,40),4000) end
 end
+-- Zeitlimit 50 ms je Callback: das Modell hier nur ablegen, JSON-Lesen erst im naechsten on_tick
 function on_http(status,body,err)
- local d=not err and status==200 and ty(body)==TS and kumiki.json(body)
  local what=table.remove(pq,1)
- if ty(d)==TB and d.k then what="p" elseif ty(d)==TB and d.pages then what="m" end
- if what=="m" then busy=nil gotModel(status,body,err)
- elseif ty(d)==TB then hl=nil apply(d) draw()
+ local ok=not err and status==200 and ty(body)==TS
+ if ok and S.sub(body,1,5)=='{"v":' then what="m" end
+ if what=="m" then
+  busy=nil
+  if ok then rb=body else gotModel(status,nil,err) end
+  return
+ end
+ local d=ok and kumiki.json(body)
+ if ty(d)==TB then hl=nil apply(d) draw()
  else
   note((status==401 or status==403) and "PC-Token falsch" or "PC antwortet nicht")
   hl=nil draw()
@@ -346,6 +352,7 @@ function on_event(name,data)
  pump()
 end
 function on_tick()
+ if rb then local b=rb rb=nil gotModel(200,b) return end
  local t=now()
  local dirty=false
  if hl and t>=hl.t then hl=nil dirty=true end

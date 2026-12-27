@@ -26,3 +26,8 @@ func AppPath(id string) string {
 	}
 	return `shell:AppsFolder\` + id
 }
+
+// IconExtractor ist optional: Plattformen, die Programmsymbole als PNG liefern können.
+type IconExtractor interface {
+	IconPNG(src string, index int) ([]byte, error)
+}

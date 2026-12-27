@@ -218,3 +218,11 @@ func (f *Fake) Quit() {
 	ch := f.quitCh()
 	f.quitOnce.Do(func() { close(ch) })
 }
+
+// Apps liefert feste Beispiel-Apps (für Tests).
+func (f *Fake) Apps() ([]App, error) {
+	return []App{
+		{Name: "OBS Studio", ID: `{6D809377-6AF0-444B-8957-A3773F02200E}\obs-studio\bin\64bit\obs64.exe`, Path: `shell:AppsFolder\{6D809377-6AF0-444B-8957-A3773F02200E}\obs-studio\bin\64bit\obs64.exe`},
+		{Name: "Spotify", ID: "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", Path: `shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify`},
+	}, nil
+}

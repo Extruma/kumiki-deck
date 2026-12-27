@@ -601,14 +601,19 @@
       const e = h('button', { type: 'button', class: 'cell-empty', 'data-r': r, 'data-c': c, tabindex: -1, 'aria-label': 'Leeres Feld, Zeile ' + (r + 1) + ', Spalte ' + (c + 1) + ': neue Taste anlegen',
         style: { left: G.GX + c * (cw + G.GAP) + 'px', top: G.GY + r * (ch + G.GAP) + 'px', width: cw + 'px', height: ch + 'px' } }, KD.ico('plus', 22));
       e.addEventListener('click', () => addButtonAt(r, c));
-      wireDrop(e, (imgId) => addButtonAt(r, c, imgId));
+      wireDrop(e, (imgId) => addButtonAt(r, c, imgId), (a) => {
+        KD.mutate(() => { const b = newButton(page(), r, c); b.style.label = a.name.slice(0, 12); if (a.image) b.style.image = a.image; b.tap = [appAction(a)]; page().buttons.push(b); S.sel = b.id; S.tab = 'act'; });
+        KD.toast('Taste für „' + a.name + '“ angelegt', 'ok');
+      });
       screen.appendChild(e); cover[r + ',' + c] = e;
     }
     pg.buttons.forEach((b) => {
       const e = keyEl(b, pg, cw, ch, bud); screen.appendChild(e);
       for (let r = b.row; r < b.row + b.rowSpan; r++) for (let c = b.col; c < b.col + b.colSpan; c++) cover[r + ',' + c] = e;
       wireKey(e, b, screen, cw, ch);
-      wireDrop(e, async (imgId) => { KD.mutate(() => { b.style.image = imgId; S.sel = b.id; }); KD.toast(KD.isSvg(imgId) ? 'Bild gesetzt – SVG geht am Gerät nicht, nur in der Vollansicht.' : 'Bild gesetzt – am Gerät erscheint es als 16×16-Symbol.'); });
+      wireDrop(e, async (imgId) => { KD.mutate(() => { b.style.image = imgId; S.sel = b.id; }); KD.toast(KD.isSvg(imgId) ? 'Bild gesetzt – SVG geht am Gerät nicht, nur in der Vollansicht.' : 'Bild gesetzt – am Gerät erscheint es als 16×16-Symbol.'); },
+        (a) => { KD.mutate(() => { b.tap = [appAction(a)]; if (!b.style.label || b.style.label === 'Neu') b.style.label = a.name.slice(0, 12); if (a.image && !b.style.image) b.style.image = a.image; S.sel = b.id; S.tab = 'act'; });
+          KD.toast('Taste startet jetzt „' + a.name + '“ (Strg+Z macht es rückgängig)', 'ok'); });
     });
     // Punkte
     const accent = '#' + (KD.normHex((S.cfg.theme || {}).accent) || 'F57A1F');
@@ -640,15 +645,31 @@
     scr.querySelectorAll('.key').forEach((k) => { const on = k.dataset.id === S.sel; k.classList.toggle('selected', on); k.setAttribute('aria-pressed', String(on)); });
   }
 
-  function wireDrop(el, onImage) {
+  /* Bilder setzen das Bild; Programme, Verknüpfungen (.lnk) und Internetverknüpfungen (.url)
+     werden zur Aktion „Programm starten“ bzw. „Webseite öffnen“ (mit Programmsymbol). */
+  const IMG_RE = /\.(png|jpe?g|gif|svg)$/i;
+  KD.dropApp = async function (file) {
+    const small = /\.(lnk|url)$/i.test(file.name) && file.size <= 256 * 1024;
+    let data = '';
+    if (small) {
+      const buf = new Uint8Array(await file.arrayBuffer()); let bin = '';
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      data = btoa(bin);
+    }
+    try { return await KD.api('POST', '/api/drop', { name: file.name, data }); }
+    catch (e) { KD.toast(e.message, 'err'); return null; }
+  };
+  function appAction(r) { return r.kind === 'url' ? { type: 'url', url: r.url } : { type: 'launch', path: r.path, args: r.args || '', name: r.name }; }
+  function wireDrop(el, onImage, onApp) {
     el.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; el.classList.add('drop-file'); } });
     el.addEventListener('dragleave', () => el.classList.remove('drop-file'));
     el.addEventListener('drop', async (e) => {
       el.classList.remove('drop-file'); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return;
-      e.preventDefault(); const id = await KD.uploadImage(f); if (id) onImage(id);
+      e.preventDefault();
+      if (IMG_RE.test(f.name) || /^image\//.test(f.type)) { const id = await KD.uploadImage(f); if (id) onImage(id); return; }
+      const r = await KD.dropApp(f); if (r) onApp(r);
     });
   }
-
   function wireKey(el, b, screen, cw, ch) {
     const pg = page();
     el.addEventListener('keydown', (e) => {

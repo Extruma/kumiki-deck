@@ -153,6 +153,7 @@ func (u *UI) Handler() http.Handler {
 		writeJSON(w, 200, map[string]any{"icons": config.Icons})
 	})
 	m.HandleFunc("POST /api/assets", u.upload)
+	m.HandleFunc("POST /api/drop", u.drop)
 	m.HandleFunc("GET /assets/{id}", u.asset)
 	m.HandleFunc("GET /api/obs/scenes", u.obsScenes)
 	m.HandleFunc("GET /api/obs/sources", u.obsSources)
@@ -659,21 +660,28 @@ func (u *UI) upload(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnsupportedMediaType, "Nur PNG, JPG, GIF oder SVG erlaubt")
 		return
 	}
-	rb := make([]byte, 8)
-	if _, err := rand.Read(rb); err != nil {
-		writeErr(w, http.StatusInternalServerError, "Zufallszahl fehlgeschlagen")
-		return
-	}
-	id := hex.EncodeToString(rb) + "." + ext
-	if err := os.MkdirAll(u.AssetsDir, 0o700); err != nil {
-		writeErr(w, http.StatusInternalServerError, "Ordner assets konnte nicht angelegt werden")
-		return
-	}
-	if err := os.WriteFile(filepath.Join(u.AssetsDir, id), data, 0o600); err != nil {
-		writeErr(w, http.StatusInternalServerError, "Speichern fehlgeschlagen")
+	id, err := u.saveAsset(data, ext)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, 200, map[string]string{"id": id})
+}
+
+// saveAsset legt ein Bild unter einer zufälligen ID im Ordner assets ab.
+func (u *UI) saveAsset(data []byte, ext string) (string, error) {
+	rb := make([]byte, 8)
+	if _, err := rand.Read(rb); err != nil {
+		return "", errors.New("Zufallszahl fehlgeschlagen")
+	}
+	id := hex.EncodeToString(rb) + "." + ext
+	if err := os.MkdirAll(u.AssetsDir, 0o700); err != nil {
+		return "", errors.New("Ordner assets konnte nicht angelegt werden")
+	}
+	if err := os.WriteFile(filepath.Join(u.AssetsDir, id), data, 0o600); err != nil {
+		return "", errors.New("Speichern fehlgeschlagen")
+	}
+	return id, nil
 }
 
 func (u *UI) asset(w http.ResponseWriter, r *http.Request) {

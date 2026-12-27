@@ -3,6 +3,15 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.6.7 – 2026-12-27
+
+- **Fehler „Zeitlimit erreicht in on_http“ behoben** (Widget 0.3.9): Seit Firmware 0.25 bricht der Kumiki
+  Callbacks nach 50 ms ab. Das Widget las das Modell bisher zweimal im selben Callback; jetzt wird es
+  einmal und erst im nächsten Takt gelesen. Nach dem Update *Einstellungen → Updates → Widget aktualisieren*.
+- **Programme per Drag & Drop:** Eine Verknüpfung (z. B. vom Desktop), eine Internetverknüpfung (.url,
+  z. B. Steam-Spiele) oder eine installierte .exe auf ein leeres Feld oder eine Taste ziehen – die Taste
+  startet dann das Programm, bekommt den Namen und das Programmsymbol.
+
 ## 0.6.6 – 2026-12-07
 
 - **Mehrere Kumikis an einem PC:** unter *Kumiki koppeln* weitere Kumikis hinzufügen (z. B. Streaming
