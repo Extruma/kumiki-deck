@@ -3,6 +3,14 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.7.2 – 2026-12-27
+
+- **Fehlerbericht noch strenger:** Neben Passwörtern, Tokens und Schlüsseln fehlen jetzt auch Inhalte,
+  in denen Zugangsdaten stecken können – Kopfzeilen und Inhalt von HTTP-Aktionen, Daten von
+  HA-Diensten, getippter Text („Text eingeben“), Befehle, Zugangsdaten und Parameter in Adressen sowie
+  die Tokens der gekoppelten PCs. Zum Schluss wird der ganze Bericht noch einmal nach allen bekannten
+  Geheimnissen und typischen Mustern (z. B. `Bearer …`, `token=…`, `password=…`) durchsucht und maskiert.
+
 ## 0.7.1 – 2026-12-27
 
 - **Hilfe-Center** (Fragezeichen oben neben den Einstellungen): Fragen & Antworten mit Suche und ein

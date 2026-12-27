@@ -5,8 +5,10 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/extruma/kumiki-deck/internal/config"
 	"io"
 	"net/http"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -88,12 +90,51 @@ func (u *UI) report(w http.ResponseWriter, r *http.Request) {
 	for _, l := range u.Log.Lines() {
 		b.WriteString(l + "\n")
 	}
-	cfg, _ := json.MarshalIndent(u.Store.Current().WithoutSecrets(), "", "  ")
-	fmt.Fprintf(&b, "\nKonfiguration (ohne Passwörter, Tokens und Schlüssel):\n%s\n", cfg)
+	cfg, _ := json.MarshalIndent(u.Store.Current().ForReport(), "", "  ")
+	fmt.Fprintf(&b, "\nKonfiguration (ohne Passwörter, Tokens, Schlüssel, getippte Texte, Befehle und Kopfzeilen):\n%s\n", cfg)
 	name := "kumikideck-fehlerbericht-" + u.Version + "-" + now.Format("20060102-1504") + ".txt"
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-	_, _ = io.WriteString(w, b.String())
+	_, _ = io.WriteString(w, redact(b.String(), u.reportSecrets()))
+}
+
+// reportSecrets: alle Geheimnisse, die im Bericht keinesfalls stehen dürfen.
+func (u *UI) reportSecrets() []string {
+	c := u.Store.Current()
+	out := []string{u.Session, c.Device.Token, c.Device.KumikiPass, c.Integrations.OBS.Password, c.Integrations.HomeAssistant.Token,
+		c.Integrations.Twitch.Secret, c.Integrations.YouTube.APIKey, c.Relay.Token, c.Relay.Topic, c.Sender.Secret, c.Remote.Token, c.UI.PassHash}
+	for _, k := range c.Kumikis {
+		out = append(out, k.Pass, k.Sender.Secret)
+	}
+	for _, p := range c.PCs {
+		out = append(out, p.Token)
+	}
+	for _, p := range c.Profiles { // Kopfzeilen-Werte von HTTP-Aktionen
+		for _, g := range p.Pages {
+			for _, b := range g.Buttons {
+				for _, a := range append(append([]config.Action{}, b.Tap...), b.TapAlt...) {
+					for _, v := range a.Headers {
+						out = append(out, v)
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+var bearerRe = regexp.MustCompile(`(?i)(bearer\s+)[^\s"',;&]{4,}`)
+var redactRe = regexp.MustCompile(`(?i)(authorization[:=]\s*(?:bearer\s+|basic\s+)?|(?:token|passwor[dt]|secret|apikey|api_key|access_token)["']?\s*[:=]\s*["']?)[^\s"',;&]{4,}`)
+
+// redact entfernt bekannte Geheimnisse (ab 4 Zeichen) und typische Token-Muster aus dem Text.
+func redact(s string, secrets []string) string {
+	for _, x := range secrets {
+		if len(x) >= 4 && x != config.Mask {
+			s = strings.ReplaceAll(s, x, "••••")
+		}
+	}
+	s = bearerRe.ReplaceAllString(s, "${1}••••")
+	return redactRe.ReplaceAllString(s, "${1}••••")
 }
 
 func orDash(s string) string {

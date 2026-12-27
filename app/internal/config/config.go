@@ -7,7 +7,9 @@ package config
 import (
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"math/big"
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -566,4 +568,70 @@ func (c *Config) Transpose() {
 			}
 		}
 	}
+}
+
+// ForReport liefert eine Kopie für den Fehlerbericht: ohne Geheimnisse (wie WithoutSecrets)
+// und zusätzlich ohne Inhalte, in denen Passwörter oder Tokens stecken können – Kopfzeilen und
+// Inhalt von HTTP-Aktionen, Daten von HA-Diensten, getippter Text, Befehle sowie Zugangsdaten
+// und Parameter in Adressen.
+func (c *Config) ForReport() *Config {
+	m := c.WithoutSecrets()
+	if m == nil {
+		return nil
+	}
+	hide := func(s string) string {
+		if s == "" {
+			return ""
+		}
+		return fmt.Sprintf("(ausgeblendet, %d Zeichen)", len([]rune(s)))
+	}
+	m.Integrations.HomeAssistant.URL = ScrubURL(m.Integrations.HomeAssistant.URL)
+	m.Integrations.OBS.URL = ScrubURL(m.Integrations.OBS.URL)
+	m.General.UpdateURL = ScrubURL(m.General.UpdateURL)
+	m.Relay.Server = ScrubURL(m.Relay.Server)
+	for i := range m.PCs {
+		m.PCs[i].Fingerprint = ""
+	}
+	scrub := func(l []Action) {
+		for i := range l {
+			a := &l[i]
+			a.URL = ScrubURL(a.URL)
+			a.Text, a.Body, a.Cmd = hide(a.Text), hide(a.Body), hide(a.Cmd)
+			for k := range a.Headers {
+				a.Headers[k] = "••••"
+			}
+			if len(a.Data) > 0 {
+				a.Data = map[string]any{"ausgeblendet": len(a.Data)}
+			}
+		}
+	}
+	for pi := range m.Profiles {
+		for gi := range m.Profiles[pi].Pages {
+			for bi := range m.Profiles[pi].Pages[gi].Buttons {
+				b := &m.Profiles[pi].Pages[gi].Buttons[bi]
+				scrub(b.Tap)
+				scrub(b.TapAlt)
+			}
+		}
+	}
+	return m
+}
+
+// ScrubURL entfernt Benutzer/Passwort, Parameter und Fragment aus einer Adresse.
+func ScrubURL(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "(ausgeblendet)"
+	}
+	if u.User != nil {
+		u.User = url.User("••••")
+	}
+	if u.RawQuery != "" {
+		u.RawQuery = "••••"
+	}
+	u.Fragment = ""
+	return u.String()
 }
