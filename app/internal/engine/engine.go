@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -796,6 +797,13 @@ func (e *Engine) runAction(ctx context.Context, pid string, a config.Action) err
 		return plat(func() error { return e.plat.TypeText(a.Text) })
 	case "launch":
 		return plat(func() error { return e.plat.Launch(a.Path, a.Args) })
+	case "folder":
+		return plat(func() error {
+			if st, err := os.Stat(a.Path); err != nil || !st.IsDir() {
+				return fmt.Errorf("Ordner %q nicht gefunden", a.Path)
+			}
+			return e.plat.Launch(a.Path, "")
+		})
 	case "url":
 		return plat(func() error { return e.plat.OpenURL(a.URL) })
 	case "media":

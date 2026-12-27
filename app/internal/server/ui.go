@@ -155,6 +155,7 @@ func (u *UI) Handler() http.Handler {
 	m.HandleFunc("POST /api/assets", u.upload)
 	m.HandleFunc("POST /api/drop", u.drop)
 	m.HandleFunc("POST /api/appicon", u.appIcon)
+	m.HandleFunc("POST /api/pickfolder", u.pickFolder)
 	m.HandleFunc("GET /assets/{id}", u.asset)
 	m.HandleFunc("GET /api/obs/scenes", u.obsScenes)
 	m.HandleFunc("GET /api/obs/sources", u.obsSources)

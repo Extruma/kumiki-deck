@@ -754,3 +754,17 @@ func TestMultiKumiki(t *testing.T) {
 		t.Fatalf("Haupt-Kumiki bekam Rückmeldung: %v", fb)
 	}
 }
+
+func TestFolderAction(t *testing.T) {
+	e, pf, _, _ := setup(t, nil)
+	dir := t.TempDir()
+	if err := e.runAction(context.Background(), "standard", config.Action{Type: "folder", Path: dir}); err != nil {
+		t.Fatal(err)
+	}
+	if c := pf.Calls(); len(c) == 0 || !strings.Contains(c[len(c)-1], "Launch "+dir) {
+		t.Fatalf("Aufrufe: %v", c)
+	}
+	if err := e.runAction(context.Background(), "standard", config.Action{Type: "folder", Path: dir + "/gibtsnicht"}); err == nil {
+		t.Fatal("fehlender Ordner ohne Fehler")
+	}
+}

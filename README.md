@@ -82,6 +82,7 @@ Label; Systemwerte aktualisieren sich am Kumiki etwa alle 10 Sekunden.
   Sicherungen mit einem Klick zurückholen
 - **Fehlerbericht per Klick:** Version, Status und Protokoll als Datei (ohne Passwörter und Tokens)
   zum Mailen an kumiki-deck@extruma.de
+- **Ordner öffnen:** Pfad angeben oder per Dialog wählen – mit Ordner-Symbol und Ordnername
 - **Programme per Drag & Drop:** Verknüpfung oder Programm auf ein Feld ziehen – fertig ist die
   Start-Taste mit Name und Programmsymbol
 - Live-Vorschau des Kumiki in der App (Gerät, Vollansicht, Zustand aus/an/live)

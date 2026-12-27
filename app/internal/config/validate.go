@@ -302,6 +302,8 @@ func validateAction(path string, a *Action, pageIDs, profIDs map[string]bool) er
 		return need("text", a.Text, "Text")
 	case "launch":
 		return need("path", a.Path, "Programmpfad")
+	case "folder":
+		return need("path", a.Path, "Ordner")
 	case "url":
 		u, err := url.Parse(a.URL)
 		if err != nil || u.Scheme == "" {

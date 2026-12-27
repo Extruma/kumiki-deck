@@ -31,3 +31,9 @@ func AppPath(id string) string {
 type IconExtractor interface {
 	IconPNG(src string, index int) ([]byte, error)
 }
+
+// FolderPicker ist optional: Plattformen, die einen Ordner-Auswahldialog zeigen können.
+// Leerer Pfad ohne Fehler = abgebrochen.
+type FolderPicker interface {
+	PickFolder(start string) (string, error)
+}

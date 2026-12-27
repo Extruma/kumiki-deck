@@ -10,6 +10,8 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/extruma/kumiki-deck/internal/platform"
 )
@@ -144,4 +146,31 @@ func (u *UI) appIcon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]string{"image": u.iconAsset(in.Path, 0)})
+}
+
+var pickMu sync.Mutex
+
+// pickFolder: POST /api/pickfolder {start} → {path} über den Windows-Dialog ("" = abgebrochen).
+func (u *UI) pickFolder(w http.ResponseWriter, r *http.Request) {
+	fp, ok := u.Platform.(platform.FolderPicker)
+	if !ok {
+		writeErr(w, http.StatusNotImplemented, "Auf diesem System nicht verfügbar – Pfad von Hand eintragen.")
+		return
+	}
+	var in struct {
+		Start string `json:"start"`
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&in)
+	if !pickMu.TryLock() {
+		writeErr(w, http.StatusConflict, "Der Auswahldialog ist schon offen.")
+		return
+	}
+	defer pickMu.Unlock()
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(11 * time.Minute)) // Dialog darf dauern
+	p, err := fp.PickFolder(in.Start)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]string{"path": p})
 }

@@ -3,6 +3,11 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.6.9 – 2026-12-27
+
+- **Neue Aktion „Ordner öffnen“:** Pfad eintragen oder mit „Ordner wählen …“ den Windows-Dialog
+  nutzen. Die Taste bekommt automatisch das Ordner-Symbol und den Ordnernamen als Label.
+
 ## 0.6.8 – 2026-12-27
 
 - **„App auswählen …“ übernimmt Name und Symbol** der gewählten App – auch bei Microsoft-Store-Apps

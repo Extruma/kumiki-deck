@@ -27,6 +27,7 @@
     page: { cat: 'Navigation', name: 'Seite wechseln', icon: 'next', def: { to: 'next' }, f: [{ k: 'to', t: 'page', l: 'Ziel' }] },
     profile: { cat: 'Navigation', name: 'Profil wechseln', icon: 'folder', def: { to: '' }, f: [{ k: 'to', t: 'profile', l: 'Profil' }] },
     delay: { cat: 'Pause', name: 'Pause', icon: 'timer', def: { ms: 500 }, f: [{ k: 'ms', t: 'num', l: 'Dauer in Millisekunden', min: 0, max: 10000, step: 50 }] },
+    folder: { cat: 'System', name: 'Ordner öffnen', icon: 'folder', def: { path: '' }, f: [{ k: 'path', t: 'folder', l: 'Ordner', ph: 'C:\\Users\\Name\\Documents' }] },
     focus: { cat: 'System', name: 'Fenster nach vorne holen', icon: 'monitor', def: { path: '' }, f: [{ k: 'path', t: 'proc', l: 'Programm', ph: 'z. B. Spotify.exe', src: 'windows' }] },
     volume: { cat: 'Medien', name: 'Lautstärke', icon: 'vol-up', def: { path: '', do: 'up', value: 10 }, f: [{ k: 'path', t: 'proc', l: 'Programm (leer = Gesamtlautstärke)', ph: 'leer = Gesamtlautstärke', src: 'audio' }, { k: 'do', t: 'select', l: 'Aktion', o: [['up', 'Lauter um …'], ['down', 'Leiser um …'], ['set', 'Setzen auf …'], ['mute', 'Stumm umschalten']] }, { k: 'value', t: 'num', l: 'Prozent', min: 0, max: 100, step: 5, u: '%' }] },
     'obs.replay': { cat: 'OBS', name: 'Replay-Buffer', icon: 'rec', def: { do: 'save' }, f: [{ k: 'do', t: 'select', l: 'Aktion', o: [['save', 'Replay speichern'], ['toggle', 'Umschalten'], ['start', 'Starten'], ['stop', 'Stoppen']] }] },
@@ -51,6 +52,7 @@
       case 'delay': return (a.ms || 0) + ' ms';
       case 'volume': return (a.path || 'Gesamt') + ' · ' + (a.do === 'mute' ? 'stumm' : (a.do === 'up' ? '+' : a.do === 'down' ? '−' : '') + (a.value || 0) + ' %');
       case 'focus': return a.name || a.path || 'noch leer';
+      case 'folder': return a.path || 'noch leer';
       case 'timer': return a.value ? Math.round(a.value / 60 * 10) / 10 + ' min' : 'Stoppuhr';
       case 'obs.mute': return a.source || 'noch leer';
       case 'page': return a.to; case 'ha.service': return (a.domain || '') + '.' + (a.service || '') + ' ' + (a.entity || '');
@@ -474,6 +476,27 @@
           catch (e) { /* ohne Symbol weiter */ }
         }) }, KD.ico('search', 14), 'App auswählen …');
         return KD.field(lbl, h('div', { class: 'row' }, inp, pick), a.name ? 'App: ' + a.name : 'Auch Microsoft-Store-Apps wie Spotify: „App auswählen …“');
+      }
+      case 'folder': {
+        // Ordnername als Label und das Ordner-Symbol übernehmen (wenn nicht selbst geändert)
+        const fname = (p) => (String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || String(p || '')).slice(0, 12);
+        const take = (p) => {
+          const prev = fname(a[k]); const lab = b.style.label || '';
+          set(() => {
+            a[k] = p;
+            if (!lab || lab === 'Neu' || lab === prev) b.style.label = fname(p);
+            if (!b.style.icon && !b.style.image) b.style.icon = 'folder';
+          }, sk);
+        };
+        const inp = h('input', { type: 'text', value: a[k] || '', placeholder: f.ph || '', spellcheck: 'false', oninput: (e) => take(e.target.value.trim()) });
+        const pick = h('button', { class: 'btn small', type: 'button', onclick: async (e) => {
+          const bt = e.currentTarget; bt.disabled = true;
+          KD.toast('Das Auswahlfenster öffnet sich auf dem PC …');
+          try { const r = await KD.api('POST', '/api/pickfolder', { start: a[k] || '' }); if (r.path) { inp.value = r.path; take(r.path); KD.renderInspector(); } }
+          catch (err) { KD.toast(err.message, 'err'); }
+          bt.disabled = false;
+        } }, KD.ico('folder', 14), 'Ordner wählen …');
+        return KD.field(lbl, h('div', { class: 'row' }, inp, pick), 'Pfad eintragen oder „Ordner wählen …“. Die Taste bekommt das Ordner-Symbol und den Ordnernamen.');
       }
       case 'area': return KD.field(lbl, h('textarea', { rows: 3, placeholder: f.ph || '', oninput: (e) => upd(e.target.value) }, a[k] || ''));
       case 'num': return KD.field(lbl, h('input', { type: 'number', min: f.min, max: f.max, step: f.step || 1, value: a[k] != null ? a[k] : '', oninput: (e) => upd(Math.max(f.min, Math.min(f.max, parseInt(e.target.value || '0', 10) || 0))) }), f.max ? 'Höchstens ' + f.max + ' ' + (f.u || 'ms') : null);
