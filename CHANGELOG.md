@@ -3,6 +3,27 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.8.1 – 2026-12-27
+
+- **Gekoppelter PC hängt nicht mehr:** Ist der Haupt-PC (oder eine seiner Adressen) nicht erreichbar,
+  antwortet die Oberfläche sofort mit dem Hinweis, statt sich festzufahren („Die App ist nicht
+  erreichbar“, „Version ?“).
+- **Weniger Netzwerkverkehr:** Verbindungen zwischen den PCs bleiben offen, statt für jede Anfrage
+  (Erreichbarkeits-Prüfung alle 10 s, Oberfläche alle 2 s) neu verschlüsselt aufgebaut zu werden.
+  Die Vorschau überträgt das Modell nur noch, wenn es sich geändert hat, und die Oberfläche fragt im
+  Hintergrund-Tab nur noch alle 30 s.
+- **Live-Abgleich:** Speichert ein PC, übernehmen die anderen geöffneten Oberflächen die Decks innerhalb
+  von etwa zwei Sekunden – ohne Neuladen. Hast du dort gerade ungespeicherte Änderungen, kommt
+  stattdessen ein Hinweis.
+- **Schutz vor Überschreiben:** Speichert ein PC eine veraltete Ansicht der Decks (z. B. weil ein
+  anderer PC inzwischen gespeichert hat oder die Seite noch von vor der Kopplung stammt), lehnt der
+  Haupt-PC das ab, statt die Tasten zu überschreiben. Die Oberfläche bittet dann um Neuladen.
+- Nach dem Koppeln (oder Lösen) lädt die geöffnete Oberfläche sofort die Decks des Haupt-PCs – vorher
+  zeigte sie bis zum Neuladen noch die eigenen.
+- Automatische Kopplung bereits gekoppelter PCs vergibt den Zugang nicht mehr doppelt.
+- Dialoge mit drei Schaltflächen (z. B. „Kumiki hängt schon an einem anderen PC“) ragen nicht mehr
+  über den Rand.
+
 ## 0.8.0 – 2026-12-27
 
 - **Dieselben Decks auf allen PCs:** Alle Kumikis hängen an einem Haupt-PC. Gekoppelte PCs zeigen und

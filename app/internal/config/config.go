@@ -6,7 +6,9 @@ package config
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math/big"
@@ -65,6 +67,19 @@ type PC struct {
 	Token       string   `json:"token"`          // geheim
 	Fingerprint string   `json:"fingerprint"`    // SHA-256 des Zertifikats (AB:CD:…)
 	Link        string   `json:"link,omitempty"` // geheim: damit bearbeitet dieser PC die Decks hier
+}
+
+// DeckRev ist ein Fingerabdruck der Decks (Profile, aktives Profil, Theme). Die Oberfläche
+// schickt ihn beim Speichern mit; passt er nicht mehr, hat inzwischen jemand anderes (z. B. ein
+// gekoppelter PC) gespeichert – dann wird nicht überschrieben.
+func (c *Config) DeckRev() string {
+	b, _ := json.Marshal(struct {
+		P []Profile
+		A string
+		T Theme
+	}{c.Profiles, c.ActiveProfile, c.Theme})
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:8])
 }
 
 // PCByLink sucht den PC mit diesem Link-Token (zeitkonstanter Vergleich, nil = keiner).

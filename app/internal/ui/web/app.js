@@ -908,11 +908,36 @@
     catch (e) { S.status = null; if (!S.offline) { S.offline = true; renderBanner(); } renderStatus(); return; }
     const fwNow = S.status.firewall === 'blocked' && !S.fwHidden;
     if ((S.offline === false && $('#banner .banner.err') && !S.err) || fwNow !== !!$('#banner .banner.fw')) renderBanner();
+    if (S.status.deckRev && S.cfg && S.cfg._rev && S.status.deckRev !== S.cfg._rev && !S.saving) syncDecks();
     const ls = JSON.stringify([S.status.link || null, S.status.pcsDown || []]);
+    const lk = S.status.link ? S.status.link.name + '|' + S.status.link.self : '';
+    if (S.linkKey !== undefined && S.linkKey !== lk) { KD.dead = true; location.reload(); return; } // gekoppelt/gelöst → Decks des richtigen PCs laden
+    S.linkKey = lk;
     if (ls !== S.linkSig) { const first = S.linkSig === undefined; S.linkSig = ls; renderBanner(); if (!first) { renderStage(); KD.renderInspector(); } }
     renderStatus(); updateStatusbar();
     const tEl = $('.sb-t'); if (tEl) { const d = new Date(); tEl.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
     updateHeaderState();
+  }
+  /* Decks wurden woanders gespeichert (anderer PC oder anderes Fenster) → ohne eigene Änderungen
+     sofort übernehmen, sonst Hinweis mit „Neu laden“. */
+  async function syncDecks() {
+    if (S.syncing) return;
+    if (isDirty()) {
+      if (S.staleRev === S.status.deckRev) return; S.staleRev = S.status.deckRev;
+      KD.toast('Die Decks wurden an einem anderen PC geändert. Speichern geht erst nach dem Neuladen (F5) – deine ungespeicherten Änderungen hier gehen dabei verloren.', 'warn');
+      return;
+    }
+    S.syncing = true;
+    try {
+      const c = await KD.api('GET', '/api/config');
+      if (isDirty() || S.saving) return; // inzwischen selbst etwas geändert
+      const pid = prof() && prof().id, gid = prof() && prof().pages[S.gi] && prof().pages[S.gi].id, sel = S.sel;
+      S.cfg = c; S.saved = KD.clone(c); S.savedJson = JSON.stringify(c); S.undo = []; S.redo = []; S.staleRev = null;
+      const pi = S.cfg.profiles.findIndex((p) => p.id === pid); S.pi = pi >= 0 ? pi : 0;
+      const gi = prof().pages.findIndex((g) => g.id === gid); S.gi = gi >= 0 ? gi : 0;
+      S.sel = prof().pages[S.gi] && prof().pages[S.gi].buttons.some((b) => b.id === sel) ? sel : null;
+      renderAll(); KD.toast('Vom anderen PC aktualisiert', 'ok');
+    } catch (e) { /* nächster Versuch beim nächsten Status */ } finally { S.syncing = false; }
   }
   let lastSig = '';
   function updateStatusbar() {
@@ -963,7 +988,10 @@
     const ai = S.cfg.profiles.findIndex((p) => p.id === S.cfg.activeProfile); S.pi = ai >= 0 ? ai : 0;
     await loadLists();
     renderAll();
-    pollStatus(); pollModel(); setInterval(() => { if (KD.dead) return; pollStatus(); pollModel(); }, 2000);
+    // Alle 2 s; ist das Fenster im Hintergrund, nur alle 30 s (spart Netz und CPU, v. a. bei gekoppelten PCs)
+    let tick = 0;
+    pollStatus(); pollModel(); setInterval(() => { if (KD.dead) return; tick++; if (document.hidden && tick % 15) return; pollStatus(); pollModel(); }, 2000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !KD.dead) { pollStatus(); pollModel(); } });
     if (KD.maybeWelcome) KD.maybeWelcome();
     if ('ResizeObserver' in window) new ResizeObserver(KD.debounce(() => renderStage(), 60)).observe($('#stage'));
   }

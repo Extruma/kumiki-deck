@@ -117,6 +117,22 @@ func TestPairByPinAndSharedDecks(t *testing.T) {
 	if main.store.Current().PCs[0].Token == "" || main.store.Current().PCs[0].Link == "" {
 		t.Fatal("Geheimnisse beim Speichern verloren")
 	}
+	// Veraltete Ansicht (z. B. die eigenen Decks des Zweitrechners von vor der Kopplung) überschreibt nichts
+	if p := uiReq(t, sh, "PUT", "/api/config", strings.NewReader(string(b)), nil); p.Code != http.StatusConflict {
+		t.Fatalf("veraltete Ansicht: %d %s", p.Code, p.Body)
+	}
+	if n := main.store.Current().Profiles[0].Name; n != "Vom Zweitrechner" {
+		t.Fatalf("Haupt-PC hat %q", n)
+	}
+	// Modell: zweiter Abruf kommt per ETag aus dem Zwischenspeicher (304 vom Haupt-PC)
+	m1 := uiReq(t, sh, "GET", "/api/model", nil, nil)
+	proxyCache.Lock()
+	cachedTag := proxyCache.etag
+	proxyCache.Unlock()
+	m2 := uiReq(t, sh, "GET", "/api/model", nil, nil)
+	if m1.Code != 200 || m2.Code != 200 || m1.Body.String() != m2.Body.String() || cachedTag == "" {
+		t.Fatalf("Modell über Zweitrechner: %d/%d etag=%q", m1.Code, m2.Code, cachedTag)
+	}
 	// Status: Kopplung sichtbar
 	st := uiReq(t, sh, "GET", "/api/status", nil, nil)
 	if !strings.Contains(st.Body.String(), `"link":{`) || !strings.Contains(st.Body.String(), `"online":true`) {

@@ -262,7 +262,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .dialog-head h2 { font-size: 16px; }
 .dialog-body { padding: 20px 22px; overflow-y: auto; flex: 1; min-height: 0; }
 .dialog.wide .dialog-body { padding: 0; overflow: hidden; display: flex; }
-.dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 22px; border-top: 1px solid var(--line); }
+.dialog-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 22px; border-top: 1px solid var(--line); }
 .dlg-text { color: var(--muted); margin-bottom: 14px; } .dialog-body > .field + .field { margin-top: 12px; }
 .settings { display: flex; width: 100%; min-height: 0; }
 .snav { width: 214px; flex: none; padding: 14px 10px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; background: #17171d; }

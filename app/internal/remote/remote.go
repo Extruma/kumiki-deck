@@ -79,8 +79,25 @@ func Authorized(r *http.Request, token string) bool {
 type Client struct {
 	Store interface{ Current() *config.Config }
 
-	mu   sync.Mutex
-	good map[string]string // PC-ID → zuletzt funktionierende Adresse
+	mu      sync.Mutex
+	good    map[string]string       // PC-ID → zuletzt funktionierende Adresse
+	clients map[string]*http.Client // Fingerabdruck → Client mit offenen Verbindungen (keine neue TLS-Aushandlung je Anfrage)
+}
+
+// client liefert den (wiederverwendeten) Client für ein Zertifikat.
+func (c *Client) client(fp string) *http.Client {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if cl := c.clients[fp]; cl != nil {
+		return cl
+	}
+	if c.clients == nil {
+		c.clients = map[string]*http.Client{}
+	}
+	cl := pinnedClient(fp)
+	cl.Transport.(*http.Transport).DisableKeepAlives = false
+	c.clients[fp] = cl
+	return cl
 }
 
 // Run führt a auf dem PC id aus.
@@ -116,7 +133,7 @@ func (c *Client) do(ctx context.Context, pc config.PC, path string, body []byte)
 		hosts = append([]string{g}, hosts...)
 	}
 	c.mu.Unlock()
-	cl := pinnedClient(pc.Fingerprint)
+	cl := c.client(pc.Fingerprint)
 	var last error
 	seen := map[string]bool{}
 	for _, h := range hosts {
@@ -165,7 +182,8 @@ func (c *Client) do(ctx context.Context, pc config.PC, path string, body []byte)
 func pinnedClient(fp string) *http.Client {
 	want := strings.ToUpper(strings.ReplaceAll(fp, ":", ""))
 	return &http.Client{Transport: &http.Transport{
-		Proxy: nil,
+		Proxy:       nil,
+		DialContext: (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext, // tote Adressen schnell überspringen
 		TLSClientConfig: &tls.Config{
 			MinVersion:         tls.VersionTLS12,
 			InsecureSkipVerify: true, // ersetzt durch den Fingerabdruck-Vergleich
@@ -182,5 +200,7 @@ func pinnedClient(fp string) *http.Client {
 		},
 		DisableKeepAlives:   true,
 		TLSHandshakeTimeout: 4 * time.Second,
+		IdleConnTimeout:     50 * time.Second, // Geräte-Server schließt nach 60 s
+		MaxIdleConnsPerHost: 2,
 	}}
 }

@@ -90,7 +90,46 @@ func (u *UI) linkProxy(next http.Handler) http.Handler {
 		if r.URL.RawQuery != "" {
 			pq += "?" + r.URL.RawQuery
 		}
-		resp, err := u.PCClient.Proxy(r.Context(), *m, r.Method, pq, r.Header.Get("Content-Type"), body)
+		// Unverändertes Modell nicht erneut übertragen (ETag; die Vorschau fragt alle 2 s)
+		cacheable := r.Method == http.MethodGet && r.URL.Path == "/api/model"
+		var etag string
+		var cached []byte
+		if cacheable {
+			proxyCache.Lock()
+			etag, cached = proxyCache.etag, proxyCache.body
+			proxyCache.Unlock()
+		}
+		// Status und Vorschau fragt die Oberfläche alle 2 s: kurz warten und bei einem gerade nicht
+		// erreichbaren Haupt-PC sofort antworten – sonst stauen sich die Anfragen im Browser
+		// (höchstens 6 gleichzeitig) und die ganze Oberfläche wirkt tot.
+		poll := r.Method == http.MethodGet && (r.URL.Path == "/api/status" || r.URL.Path == "/api/model")
+		limit := 25 * time.Second
+		if poll {
+			limit = 6 * time.Second
+			mainOnline.Lock()
+			down := !mainOnline.ok && !mainOnline.at.IsZero() && time.Since(mainOnline.at) < 10*time.Second
+			mainOnline.Unlock()
+			if down {
+				if r.URL.Path == "/api/status" {
+					u.writeStatus(w, nil)
+				} else {
+					writeErr(w, http.StatusBadGateway, "Haupt-PC „"+m.Name+"“ ist nicht erreichbar.")
+				}
+				return
+			}
+		}
+		pctx, cancel := context.WithTimeout(r.Context(), limit)
+		defer cancel()
+		resp, err := u.PCClient.Proxy(pctx, *m, r.Method, pq, r.Header.Get("Content-Type"), etag, body)
+		if err == nil && cacheable {
+			if resp.Status == http.StatusNotModified && cached != nil {
+				resp = remote.ProxyResponse{Status: 200, ContentType: "application/json", Body: cached}
+			} else if resp.Status == http.StatusOK && resp.ETag != "" {
+				proxyCache.Lock()
+				proxyCache.etag, proxyCache.body = resp.ETag, resp.Body
+				proxyCache.Unlock()
+			}
+		}
 		if err != nil {
 			u.setMainOnline(false)
 			if r.URL.Path == "/api/status" { // Oberfläche bleibt bedienbar und zeigt den Hinweis
@@ -124,6 +163,12 @@ func (u *UI) linkProxy(next http.Handler) http.Handler {
 		w.WriteHeader(resp.Status)
 		_, _ = w.Write(resp.Body)
 	})
+}
+
+var proxyCache struct {
+	sync.Mutex
+	etag string
+	body []byte
 }
 
 var mainOnline struct {
@@ -370,6 +415,11 @@ func (u *UI) EnsureLinks(ctx context.Context) {
 }
 
 func (u *UI) linkOld(ctx context.Context, pc config.PC) {
+	u.linkMu.Lock() // nie zwei Link-Tokens gleichzeitig vergeben
+	defer u.linkMu.Unlock()
+	if p := u.Store.Current().PC(pc.ID); p == nil || p.Link != "" {
+		return
+	}
 	link, err := newSecret()
 	if err != nil {
 		return
@@ -378,8 +428,8 @@ func (u *UI) linkOld(ctx context.Context, pc config.PC) {
 		return // ältere Version dort – später erneut
 	}
 	_, _ = u.Store.Update(func(c *config.Config) error {
-		if p := c.PC(pc.ID); p != nil && p.Link == "" {
-			p.Link = link
+		if p := c.PC(pc.ID); p != nil {
+			p.Link = link // genau das Token, das der PC jetzt hat
 		}
 		return nil
 	})

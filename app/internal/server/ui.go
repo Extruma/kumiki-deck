@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
@@ -109,6 +110,8 @@ type UI struct {
 	auth uiAuth
 	api  http.Handler // API ohne Schutzprüfungen (für gekoppelte PCs, Haupt-PC)
 
+	linkMu sync.Mutex // vergibt Link-Tokens nacheinander
+
 	fontsMu sync.Mutex
 	fonts   []string
 }
@@ -135,7 +138,17 @@ func (u *UI) Handler() http.Handler {
 	m.HandleFunc("POST /api/device/token", u.newToken)
 	m.HandleFunc("POST /api/press", u.press)
 	m.HandleFunc("POST /api/page", u.page)
-	m.HandleFunc("GET /api/model", func(w http.ResponseWriter, r *http.Request) { writeModel(w, u.Engine.ModelUI()) })
+	m.HandleFunc("GET /api/model", func(w http.ResponseWriter, r *http.Request) {
+		b := u.Engine.ModelUI()
+		sum := sha256.Sum256(b)
+		etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+		w.Header().Set("ETag", etag)
+		if r.Header.Get("If-None-Match") == etag {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		writeModel(w, b)
+	})
 	m.HandleFunc("POST /api/relay/topic", u.newRelayTopic)
 	m.HandleFunc("PUT /api/relay", u.putRelay)
 	m.HandleFunc("POST /api/sender", u.postSender)
@@ -266,7 +279,26 @@ func decodeBody(w http.ResponseWriter, r *http.Request, v any, max int64) error 
 }
 
 func (u *UI) getConfig(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, u.Store.Current().Masked())
+	writeConfig(w, u.Store.Current())
+}
+
+// writeConfig liefert die maskierte Konfig mit "_rev" (Fingerabdruck der Decks, siehe DeckRev).
+func writeConfig(w http.ResponseWriter, c *config.Config) {
+	b, err := json.Marshal(c.Masked())
+	if err != nil || len(b) < 2 {
+		writeJSON(w, 200, c.Masked())
+		return
+	}
+	rev, _ := json.Marshal(c.DeckRev())
+	out := append([]byte(`{"_rev":`), rev...)
+	if len(b) > 2 {
+		out = append(out, ',')
+	}
+	out = append(out, b[1:]...)
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(200)
+	_, _ = w.Write(out)
 }
 
 func (u *UI) saveAndRespond(w http.ResponseWriter, c *config.Config) {
@@ -280,12 +312,15 @@ func (u *UI) saveAndRespond(w http.ResponseWriter, c *config.Config) {
 		writeErr(w, http.StatusInternalServerError, "Speichern fehlgeschlagen: "+err.Error())
 		return
 	}
-	writeJSON(w, 200, c.Masked())
+	writeConfig(w, c)
 }
 
 // decodeConfig liest eine Konfig; fehlen relay/sender (UI oder Datei aus 0.1), bleiben
 // die aktuellen Werte erhalten.
-func decodeConfig(w http.ResponseWriter, r *http.Request, cur *config.Config) (*config.Config, error) {
+// ErrStale: Die Decks wurden inzwischen woanders gespeichert.
+var ErrStale = errors.New("Die Decks wurden inzwischen an einem anderen PC geändert – bitte die Seite neu laden (F5). Deine letzten Änderungen hier wurden nicht gespeichert, damit nichts überschrieben wird.")
+
+func decodeConfig(w http.ResponseWriter, r *http.Request, cur *config.Config, checkRev bool) (*config.Config, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	b, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -303,12 +338,22 @@ func decodeConfig(w http.ResponseWriter, r *http.Request, cur *config.Config) (*
 	if _, ok := keys["sender"]; !ok {
 		c.Sender = cur.Sender
 	}
+	if raw, ok := keys["_rev"]; ok && checkRev {
+		var rev string
+		if json.Unmarshal(raw, &rev) == nil && rev != cur.DeckRev() {
+			return nil, ErrStale
+		}
+	}
 	return &c, nil
 }
 
 func (u *UI) putConfig(w http.ResponseWriter, r *http.Request) {
 	cur := u.Store.Current()
-	c, err := decodeConfig(w, r, cur)
+	c, err := decodeConfig(w, r, cur, true)
+	if errors.Is(err, ErrStale) {
+		writeErr(w, http.StatusConflict, err.Error())
+		return
+	}
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -333,6 +378,7 @@ func (u *UI) status(w http.ResponseWriter, r *http.Request) { u.writeStatus(w, n
 func (u *UI) writeStatus(w http.ResponseWriter, main map[string]any) {
 	st := u.statusMap()
 	st["pcsDown"] = u.Engine.PCDown()
+	st["deckRev"] = u.Store.Current().DeckRev()
 	if link := u.linkInfo(); link != nil {
 		if main != nil {
 			for _, k := range []string{"version", "update", "winget", "os", "firewall", "background"} {
@@ -864,7 +910,7 @@ func (u *UI) export(w http.ResponseWriter, r *http.Request) {
 
 func (u *UI) importCfg(w http.ResponseWriter, r *http.Request) {
 	cur := u.Store.Current()
-	c, err := decodeConfig(w, r, cur)
+	c, err := decodeConfig(w, r, cur, false)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return

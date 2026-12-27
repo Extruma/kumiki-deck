@@ -297,13 +297,14 @@ const MaxProxyBody = 8 << 20
 type ProxyResponse struct {
 	Status      int
 	ContentType string
+	ETag        string
 	Body        []byte
 }
 
 // Proxy leitet eine Oberflächen-Anfrage an den Haupt-PC weiter (gekoppelter PC).
-func (c *Client) Proxy(ctx context.Context, m config.MainLink, method, pathQuery, ctype string, body []byte) (ProxyResponse, error) {
+func (c *Client) Proxy(ctx context.Context, m config.MainLink, method, pathQuery, ctype, etag string, body []byte) (ProxyResponse, error) {
 	var out ProxyResponse
-	cl := pinnedClient(m.Fingerprint)
+	cl := c.client(m.Fingerprint)
 	hosts := m.Hosts
 	key := "main:" + m.Fingerprint
 	c.mu.Lock()
@@ -318,11 +319,14 @@ func (c *Client) Proxy(ctx context.Context, m config.MainLink, method, pathQuery
 			continue
 		}
 		seen[h] = true
-		cctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+		cctx, cancel := context.WithCancel(ctx)
 		req, _ := http.NewRequestWithContext(cctx, method, "https://"+net.JoinHostPort(h, strconv.Itoa(m.Port))+PathUI+pathQuery, bytes.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+m.Token)
 		if ctype != "" {
 			req.Header.Set("Content-Type", ctype)
+		}
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
 		}
 		resp, err := cl.Do(req)
 		if err != nil {
@@ -343,7 +347,7 @@ func (c *Client) Proxy(ctx context.Context, m config.MainLink, method, pathQuery
 		}
 		c.good[key] = h
 		c.mu.Unlock()
-		return ProxyResponse{Status: resp.StatusCode, ContentType: resp.Header.Get("Content-Type"), Body: b}, nil
+		return ProxyResponse{Status: resp.StatusCode, ContentType: resp.Header.Get("Content-Type"), ETag: resp.Header.Get("ETag"), Body: b}, nil
 	}
 	if last != nil && strings.Contains(last.Error(), "Fingerabdruck") {
 		return out, last
