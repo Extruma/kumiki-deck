@@ -59,6 +59,7 @@
     'globe': 'Browser', 'mail': 'E-Mail', 'game': 'Spiel', 'music': 'Musik', 'headset': 'Kopfhörer', 'phone': 'Handy', 'monitor': 'Bildschirm', 'tv': 'Video', 'photo': 'Foto', 'calendar': 'Kalender', 'gear': 'Einstellungen', 'user': 'Person', 'heart': 'Herz', 'search': 'Suche', 'download': 'Download', 'terminal': 'Konsole', 'code': 'Code', 'bell': 'Glocke', 'cart': 'Einkauf', 'cloud': 'Cloud'
   };
   KD.UI = {
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5v.01"/>',
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
     redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
     save: '<path d="M5 4h11l4 4v12H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',

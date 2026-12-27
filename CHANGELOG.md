@@ -3,6 +3,18 @@
 Alle Versionen mit fertiger EXE stehen unter [Releases](../../releases).
 Kontakt für Wünsche und Vorschläge: [kumiki-deck@extruma.de](mailto:kumiki-deck@extruma.de)
 
+## 0.7.1 – 2026-12-27
+
+- **Hilfe-Center** (Fragezeichen oben neben den Einstellungen): Fragen & Antworten mit Suche und ein
+  Formular für Wünsche, Fehler und Fragen, das eine fertige E-Mail an kumiki-deck@extruma.de vorbereitet
+  (mit Version und Status, auf Wunsch mit Fehlerbericht zum Anhängen).
+- **Willkommen beim ersten Start:** Beispiel-Tasten laden oder mit leerer Seite starten, Tour ja/nein.
+- **Tour:** zeigt Schritt für Schritt das Koppeln und legt eine Spotify-Taste (Titel beim Abspielen,
+  sonst Symbol; Tippen öffnet Spotify oder schaltet Play/Pause) und eine Play/Pause-Taste an. Jederzeit
+  über das Hilfe-Center startbar.
+- **Alles zurücksetzen** (*Export, Import & Sicherung*): setzt die App auf den ersten Start zurück und
+  entfernt Kumiki Deck auf Wunsch auch vom Kumiki (Widget, Freigaben, Sender). Vorher wird gesichert.
+
 ## 0.7.0 – 2026-12-27
 
 - **Mehrere PCs mit einem Kumiki:** Tasten können Aktionen auf einem zweiten PC ausführen (z. B. Laptop

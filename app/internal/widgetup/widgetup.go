@@ -578,3 +578,29 @@ func (c *Client) Settings(ctx context.Context) string {
 	raw, _ := c.getJSON(ctx, "/api/widgets/settings?id="+url.QueryEscape(WidgetID), &v)
 	return raw
 }
+
+// Reset entfernt Kumiki Deck vom Kumiki: erst alle Sender des Widgets (best effort), dann das
+// Widget selbst mit seinen Einstellungen und Freigaben (POST /api/widgets/remove).
+// Ist das Widget nicht installiert, ist das kein Fehler.
+func (c *Client) Reset(ctx context.Context) error {
+	ver, _, err := c.Installed(ctx)
+	if err != nil {
+		return err
+	}
+	if ver == "" { // nicht installiert
+		return nil
+	}
+	var st struct {
+		Revision any `json:"revision"`
+		Senders  []struct {
+			Sender string `json:"sender"`
+		} `json:"senders"`
+	}
+	if _, err := c.getJSON(ctx, "/api/widgets/settings?id="+url.QueryEscape(WidgetID), &st); err == nil {
+		for _, s := range st.Senders {
+			_ = c.postJSON(ctx, "/api/senders/manage", map[string]any{"action": "revoke", "widget": WidgetID, "revision": st.Revision, "sender": s.Sender})
+			_, _ = c.getJSON(ctx, "/api/widgets/settings?id="+url.QueryEscape(WidgetID), &st)
+		}
+	}
+	return c.postForm(ctx, "/api/widgets/remove", url.Values{"id": {WidgetID}})
+}

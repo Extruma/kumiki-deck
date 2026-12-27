@@ -84,6 +84,7 @@ type General struct {
 	OrientSet  bool   `json:"orientSet,omitempty"` // Ausrichtung wurde einmal festgelegt (Migration 0.4)
 	NoUpdates  bool   `json:"noUpdates,omitempty"` // keine tägliche Update-Prüfung
 	UpdateURL  string `json:"updateUrl,omitempty"` // eigene Update-Quelle (leer = GitHub-Releases)
+	Welcome    bool   `json:"welcome,omitempty"`   // erster Start: Willkommensfenster zeigen
 }
 
 // Theme ist das Standard-Aussehen.

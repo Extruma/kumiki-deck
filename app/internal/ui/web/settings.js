@@ -17,7 +17,7 @@
       KD.clear(nav);
       SECTIONS.forEach(([sid, name, ic]) => nav.appendChild(h('button', { type: 'button', class: sid === cur ? 'on' : '', 'aria-current': sid === cur ? 'page' : null, onclick: () => show(sid) }, KD.ico(ic, 16), name)));
       KD.clear(content);
-      ({ pair: pairView, widget: widgetView, general: generalView, obs: obsView, ha: haView, twitch: twitchView, youtube: youtubeView, pcs: pcsView, data: dataView, log: logView })[cur](content, () => timer, (t) => { timer = t; });
+      ({ pair: pairView, widget: widgetView, general: generalView, obs: obsView, ha: haView, twitch: twitchView, youtube: youtubeView, pcs: pcsView, data: (b, g, t) => { dataView(b, g, t); resetView(b); }, log: logView })[cur](content, () => timer, (t) => { timer = t; });
     };
     show(cur);
     KD.modal({ title: 'Einstellungen', body, wide: true, onClose: () => clearInterval(timer),
@@ -447,6 +447,26 @@
   };
 
   /* ----- Log ----- */
+  /* ----- Zurücksetzen: wie beim ersten Start ----- */
+  function resetView(box) {
+    sect('Alles zurücksetzen', 'Setzt Kumiki Deck auf den ersten Start zurück: Tasten, Profile, Verbindungen (OBS, Home Assistant …), gekoppelte Kumikis und PCs werden gelöscht. Vorher wird automatisch eine Sicherung angelegt, die du hier oben wieder zurückholen kannst.').forEach((n) => n && box.appendChild(n));
+    box.appendChild(h('button', { class: 'btn danger', type: 'button', onclick: async () => {
+      const dev = KD.switchEl(true, () => {}, 'Kumiki Deck auch vom Kumiki entfernen (Widget, Freigaben und Sender)');
+      const r = await KD.modal({ title: 'Wirklich alles zurücksetzen?', body: h('div', { class: 'form' },
+        h('p', { class: 'dlg-text' }, 'Danach startet die App wie beim ersten Mal (mit Willkommen und Tour). Der Kumiki muss neu eingerichtet werden.'), dev),
+        actions: [{ label: 'Abbrechen', value: null }, { label: 'Zurücksetzen', kind: 'danger', value: 'go' }] });
+      if (r !== 'go') return;
+      KD.toast('Setze zurück …');
+      try {
+        const res = await KD.api('POST', '/api/reset', { device: dev.querySelector('input').checked });
+        const bad = (res.steps || []).filter((x) => !x.ok);
+        await KD.modal({ title: 'Zurückgesetzt', body: h('ul', { class: 'small' }, ...(res.steps || []).map((x) => h('li', null, (x.ok ? '✓ ' : '✗ ') + x.name + (x.msg ? ' – ' + x.msg : '')))),
+          actions: [{ label: bad.length ? 'Verstanden, neu laden' : 'Neu starten', kind: 'primary', primary: true, value: 'ok' }] });
+        location.reload();
+      } catch (e) { KD.toast('Zurücksetzen fehlgeschlagen: ' + e.message, 'err'); }
+    } }, KD.ico('trash', 15), 'Alles zurücksetzen …'));
+  }
+
   /* ----- Mehrere PCs: ein Kumiki steuert auch einen zweiten PC (z. B. Laptop) ----- */
   async function pcsView(box) {
     const setPCs = (c) => { S.cfg.pcs = KD.clone(c.pcs || []); if (S.saved) { S.saved.pcs = KD.clone(S.cfg.pcs); S.savedJson = JSON.stringify(S.saved); } };

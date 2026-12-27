@@ -385,3 +385,14 @@ label.k { cursor: pointer; }
 .chip.pick.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--panel2)); }
 .kcard { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .kcard input, .kcard select { flex: 1 1 140px; min-width: 0; }
+/* Tour */
+.tour { position: fixed; inset: 0; z-index: 300; pointer-events: none; }
+.tour-hole { position: fixed; display: none; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(5,5,8,.62); outline: 2px solid var(--accent, #F57A1F); transition: all .2s ease; }
+.tour-card { position: fixed; pointer-events: auto; background: var(--panel, #1c1c22); color: inherit; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 14px 16px; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+.tour-card h3 { margin: 4px 0 6px; font-size: 16px; }
+.tour-card p { margin: 0 0 10px; line-height: 1.45; }
+/* Hilfe */
+.faq details { border-bottom: 1px solid rgba(255,255,255,.08); padding: 8px 0; }
+.faq summary { cursor: pointer; font-weight: 600; }
+.faq details p { margin: 6px 0 0; }
+.dialog:has(.helpc) { width: min(680px, 100%); }

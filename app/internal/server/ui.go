@@ -160,6 +160,8 @@ func (u *UI) Handler() http.Handler {
 	m.HandleFunc("POST /api/pickfolder", u.pickFolder)
 	m.HandleFunc("POST /api/background/stop", u.backgroundStop)
 	m.HandleFunc("GET /api/remote", u.remoteInfo)
+	m.HandleFunc("POST /api/welcome", u.welcome)
+	m.HandleFunc("POST /api/reset", u.reset)
 	m.HandleFunc("POST /api/firewall/fix", u.firewallFix)
 	m.HandleFunc("POST /api/firewall/check", u.firewallCheck)
 	m.HandleFunc("POST /api/remote", u.remoteSet)
@@ -310,6 +312,7 @@ func (u *UI) putConfig(w http.ResponseWriter, r *http.Request) {
 	c.Relay, c.Sender, c.Device.Kumiki, c.Device.KumikiPass, c.UI.PassHash = cur.Relay, cur.Sender, cur.Device.Kumiki, cur.Device.KumikiPass, cur.UI.PassHash
 	c.Kumikis = cur.Kumikis               // weitere Kumikis: eigene Endpunkte (/api/kumikis)
 	c.Remote, c.PCs = cur.Remote, cur.PCs // weitere PCs: eigene Endpunkte (/api/remote, /api/pcs)
+	c.General.Welcome = cur.General.Welcome
 	c.Unmask(cur)
 	if c.Device.Port != cur.Device.Port || c.UI.Port != cur.UI.Port {
 		u.Log.Infof("Port geändert – wirkt nach einem Neustart der App")

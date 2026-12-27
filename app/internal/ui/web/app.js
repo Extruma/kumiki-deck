@@ -87,6 +87,19 @@
         font: t.font && t.font !== 'Segoe UI' && S.fonts.includes(t.font) ? t.font : '' /* Segoe UI = Systemschrift unter Windows */, fontSize: 14, bold: false, border: '', showLabel: true },
       on: { label: '', icon: '', bg: '', fg: '', image: '' }, status: '', mode: 'normal', tap: [], tapAlt: [] };
   }
+  /* Vorlagen (Tour, Hilfe): fertige Tasten auf der aktuellen Seite anlegen */
+  const PRESETS = {
+    spotify: (b) => { b.style.label = 'Spotify'; b.style.icon = 'music'; b.style.bg = '1DB954'; b.style.fg = 'FFFFFF'; b.style.scroll = 40; b.status = 'spotify.playing';
+      b.on = { label: '{artist}{br}{title}', icon: '', bg: '191414', fg: 'FFFFFF', image: '', iconMode: 'hide' }; b.tap = [{ type: 'spotify' }]; },
+    playpause: (b) => { b.style.label = 'Play/Pause'; b.style.icon = 'play'; b.tap = [{ type: 'media', key: 'playpause' }]; },
+  };
+  KD.addPreset = function (kind) {
+    const pg = page(); const spot = freeSpot(pg, 1, 1);
+    if (!spot) { KD.toast('Auf dieser Seite ist kein Feld mehr frei – lege eine neue Seite an oder lösche eine Taste.', 'err'); return null; }
+    let id;
+    KD.mutate(() => { const b = newButton(pg, spot[0], spot[1]); PRESETS[kind](b); pg.buttons.push(b); id = b.id; S.sel = id; S.tab = 'act'; });
+    return id;
+  };
   function addButtonAt(r, c, imageId) {
     let id;
     KD.mutate(() => { const b = newButton(page(), r, c); if (imageId) b.style.image = imageId; page().buttons.push(b); id = b.id; S.sel = id; S.tab = 'look'; });
@@ -873,7 +886,7 @@
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => S.cfg && renderStage(), 80); });
 
   async function init() {
-    $('#undoBtn').appendChild(KD.ico('undo', 18)); $('#redoBtn').appendChild(KD.ico('redo', 18)); $('#settingsBtn').appendChild(KD.ico('gear', 18));
+    $('#undoBtn').appendChild(KD.ico('undo', 18)); $('#redoBtn').appendChild(KD.ico('redo', 18)); $('#settingsBtn').appendChild(KD.ico('gear', 18)); $('#helpBtn').appendChild(KD.ico('help', 18)); $('#helpBtn').addEventListener('click', () => KD.openHelp());
     $('#undoBtn').addEventListener('click', KD.undo); $('#redoBtn').addEventListener('click', KD.redo);
     $('#saveBtn').addEventListener('click', save); $('#settingsBtn').addEventListener('click', () => KD.openSettings());
     try { S.cfg = await KD.api('GET', '/api/config'); }
@@ -883,6 +896,7 @@
     await loadLists();
     renderAll();
     pollStatus(); pollModel(); setInterval(() => { if (KD.dead) return; pollStatus(); pollModel(); }, 2000);
+    if (KD.maybeWelcome) KD.maybeWelcome();
     if ('ResizeObserver' in window) new ResizeObserver(KD.debounce(() => renderStage(), 60)).observe($('#stage'));
   }
   KD.stageState = stageState;

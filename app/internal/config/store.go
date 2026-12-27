@@ -86,8 +86,28 @@ func Load(dir string) (*Store, LoadResult, error) {
 	if _, err := def.Migrate(); err != nil {
 		return nil, res, err
 	}
+	def.General.Welcome = res.Created // erster Start: Willkommen (Beispiele? Tour?)
 	s.cur = def
 	return s, res, s.Save(def)
+}
+
+// Fresh liefert eine neue Konfiguration wie beim ersten Start (neues Token, Willkommen),
+// behält aber die Ports von keep.
+func Fresh(keep *Config) (*Config, error) {
+	def := Default()
+	tok, err := NewToken()
+	if err != nil {
+		return nil, err
+	}
+	def.Device.Token = tok
+	if _, err := def.Migrate(); err != nil {
+		return nil, err
+	}
+	if keep != nil {
+		def.Device.Port, def.UI.Port = keep.Device.Port, keep.UI.Port
+	}
+	def.General.Welcome = true
+	return def, nil
 }
 
 // NewMemStore erzeugt einen Store ohne Datei-Laden (Tests). dir darf leer sein → kein Schreiben.
